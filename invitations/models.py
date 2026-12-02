@@ -32,6 +32,7 @@ class Invitation(models.Model):
 class Registration(models.Model):
     class Status(models.TextChoices):
         REVIEW = "review", "Aguardando revisão"
+        REVIEWED = "reviewed", "Revisão concluída"
         DONE = "done", "Contrato gerado"
 
     invitation = models.OneToOneField(
@@ -49,6 +50,20 @@ class Registration(models.Model):
     )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class ContractDocument(models.Model):
+    registration = models.ForeignKey(
+        Registration,
+        on_delete=models.CASCADE,
+        related_name="contract_documents",
+    )
+    snapshot = models.JSONField()
+    pdf_content = models.BinaryField()
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at"]

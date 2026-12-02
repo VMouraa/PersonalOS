@@ -12,7 +12,7 @@ Backend do primeiro fluxo de cadastro, seguindo a sequência do `TrainerOS.html`
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
+python -m pip install -r requirements-dev.txt
 python manage.py migrate
 python manage.py createsuperuser
 python manage.py runserver
@@ -29,12 +29,47 @@ O SQLite é usado por padrão em `db.sqlite3`. Crie a conta de teste com `create
 - `GET /api/public/invitations/{token}/`: consulta plano, mensalidade, vencimento e expiração, sem dados pessoais.
 - `POST /api/public/invitations/{token}/`: envia `name`, `email` e `whatsapp`. O convite é consumido uma única vez; tokens inexistentes retornam 404 e expirados/utilizados retornam 410.
 - `GET /api/registrations/` e `GET /api/registrations/{id}/` (autenticado): lista e consulta somente cadastros da conta autenticada.
-- `PATCH /api/registrations/{id}/` (autenticado + CSRF): corrige `name`, `email` e `whatsapp` e, quando apropriado, define `status` como `done`.
+- `PATCH /api/registrations/{id}/` (autenticado + CSRF): revisa `name`, `email` e `whatsapp`; `status="reviewed"` conclui a revisão. A emissão do contrato altera o status para `done`.
+- `POST /api/registrations/{id}/documents/` (autenticado + CSRF): emite o PDF somente quando a revisão foi concluída (`reviewed`). Retorna o snapshot dos dados e a URL de download; tentativas antes da revisão retornam 409.
+- `GET /api/documents/` (autenticado): lista somente documentos da proprietária.
+- `GET /api/documents/{id}/download/` (autenticado): baixa o PDF como anexo; documentos de outra conta retornam 404.
+
+O PDF demonstrativo é renderizado separadamente em `invitations/contract_template.py`. Cada emissão guarda o PDF e um snapshot imutável dos dados, inclusive nome e contatos do aluno, profissional, plano, mensalidade e vencimento. Alterar o cadastro não altera emissões anteriores; para gerar uma nova versão, reabra e conclua novamente a revisão.
+
+O nome da profissional vem do nome completo da conta Django e, se estiver vazio, usa o nome de usuário.
 
 O prazo padrão do convite é de 168 horas e pode ser alterado pela configuração `INVITATION_TTL_HOURS`. O token é armazenado como hash. A submissão valida o convite com uma atualização condicional dentro de transação, impedindo reutilização mesmo quando chegam requisições simultâneas.
 
-## Testes
+## Frontend (Etapas 2 e 3)
 
 ```powershell
+npm install
+npm run dev
+```
+
+Antes de iniciar o Vite, mantenha o backend rodando em outro terminal:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+python manage.py migrate
+python manage.py runserver 127.0.0.1:8000
+```
+
+Abra `http://127.0.0.1:5173`. O proxy do Vite encaminha `/api/` e `/accounts/` ao Django na mesma origem do navegador, preservando a sessão e o cookie CSRF. Entre com uma conta criada por `python manage.py createsuperuser`.
+
+### Reproduzir o fluxo ponta a ponta
+
+1. Abra `http://127.0.0.1:5173/login` em um contexto de navegador da personal e entre.
+2. No painel, crie o convite informando plano, mensalidade e dia de vencimento; use **Copiar link**.
+3. Abra o link em um segundo contexto independente (por exemplo, uma janela privativa). O formulário público não exige login; preencha nome, e-mail e WhatsApp e envie.
+4. No contexto da personal, atualize os cadastros, abra **Revisar cadastro**, confira/corrija os dados e selecione **Concluir revisão**.
+5. Selecione **Gerar contrato**; o PDF fica disponível na área **Documentos** e pode ser baixado. A emissão e o download ficam restritos à conta proprietária.
+6. Para validar o snapshot, edite o cadastro após emitir; o documento anterior continua com os dados e bytes originais. Para uma nova versão, conclua a revisão novamente.
+7. Abra de novo o link do aluno após enviar (ou depois do prazo): a tela informa que o convite foi usado ou expirou.
+
+## Build e testes
+
+```powershell
+npm run build
 python manage.py test
 ```

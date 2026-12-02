@@ -1,0 +1,430 @@
+:root {
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #172d29;
+  background: #f5f4ef;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  --green: #256b5a;
+  --green-dark: #172d29;
+  --line: #dbdfd6;
+  --lime: #ddf28c;
+  --muted: #49615b;
+  --danger: #8d2f29;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+button,
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 9px 16px;
+  border: 1px solid var(--green);
+  border-radius: 9px;
+  background: var(--green);
+  color: white;
+  font-weight: 650;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+button:hover,
+.button:hover {
+  background: #1d5c4d;
+}
+
+button:active,
+.button:active {
+  transform: translateY(1px);
+}
+
+button:disabled {
+  cursor: wait;
+  opacity: 0.7;
+}
+
+.secondary {
+  border-color: #aabbb2;
+  background: white;
+  color: var(--green-dark);
+}
+
+.secondary:hover {
+  background: #f1f5f1;
+}
+
+input {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid #aabbb2;
+  border-radius: 8px;
+  background: white;
+  color: var(--green-dark);
+}
+
+input:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 3px solid #9bcfba;
+  outline-offset: 2px;
+}
+
+label {
+  display: grid;
+  gap: 7px;
+  font-weight: 650;
+}
+
+.app-shell {
+  min-height: 100vh;
+  display: grid;
+  grid-template-columns: 235px minmax(0, 1fr);
+}
+
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 28px;
+  padding: 34px 23px;
+  background: var(--green-dark);
+  color: white;
+}
+
+.brand {
+  color: inherit;
+  font-size: 24px;
+  font-weight: 750;
+  letter-spacing: -0.04em;
+}
+
+.brand-mark {
+  color: var(--lime);
+}
+
+.sidebar nav {
+  display: grid;
+  width: 100%;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.sidebar nav a {
+  padding: 12px;
+  border-radius: 10px;
+  color: white;
+  text-decoration: none;
+}
+
+.sidebar nav a[aria-current="page"],
+.sidebar nav a:hover {
+  background: var(--green);
+}
+
+.logout-button {
+  margin-top: auto;
+  border-color: #527069;
+  background: transparent;
+}
+
+.logout-button:hover {
+  background: #28443e;
+}
+
+.main-content {
+  width: min(100%, 1110px);
+  margin-inline: auto;
+  padding: 44px clamp(18px, 5vw, 65px) 72px;
+}
+
+.page-heading {
+  margin: 18px 0 24px;
+}
+
+.page-heading h1 {
+  margin: 14px 0 10px;
+  font-size: clamp(32px, 5vw, 48px);
+  line-height: 1.08;
+  letter-spacing: -0.04em;
+}
+
+.page-heading p {
+  max-width: 680px;
+  margin: 0;
+  line-height: 1.55;
+}
+
+.pill {
+  display: inline-block;
+  padding: 6px 12px;
+  border-radius: 40px;
+  background: var(--lime);
+  color: var(--green-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+
+.stat-card,
+.panel-card {
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: white;
+}
+
+.stat-card {
+  padding: 20px;
+  color: var(--muted);
+}
+
+.stat-card strong {
+  display: block;
+  margin-top: 7px;
+  color: var(--green-dark);
+  font-size: 28px;
+}
+
+.panel-card {
+  margin-top: 18px;
+  padding: clamp(18px, 3vw, 28px);
+}
+
+.panel-card h2,
+.panel-card h3 {
+  margin: 0;
+}
+
+.panel-card p {
+  line-height: 1.55;
+}
+
+.section-heading,
+.button-row,
+.copy-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.section-heading {
+  margin-bottom: 20px;
+}
+
+.section-heading p {
+  margin: 5px 0 0;
+}
+
+.form-grid {
+  display: grid;
+  gap: 16px;
+}
+
+.form-columns {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.button-row {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+
+.contract-action {
+  display: flex;
+  justify-content: flex-start;
+  margin-top: 20px;
+}
+
+.invite-result {
+  margin-top: 22px;
+  padding: 18px;
+  border: 1px solid #d5e5bb;
+  border-radius: 12px;
+  background: #f7faef;
+}
+
+.invite-result p {
+  margin: 8px 0;
+}
+
+.copy-row {
+  align-items: stretch;
+  margin-top: 14px;
+}
+
+.copy-row input {
+  min-width: 0;
+}
+
+.registration-list {
+  margin-top: 8px;
+}
+
+.registration-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.registration-row p {
+  margin: 4px 0 0;
+}
+
+.empty-state {
+  padding: 16px 0;
+  color: var(--muted);
+}
+
+.notice {
+  padding: 12px 14px;
+  border-radius: 9px;
+}
+
+.notice-error {
+  border: 1px solid #efc7c3;
+  background: #fff4f2;
+  color: var(--danger);
+}
+
+.notice-success {
+  border: 1px solid #cfe3c7;
+  background: #f3faef;
+  color: #286047;
+}
+
+.narrow-page {
+  width: min(100% - 32px, 650px);
+  margin: 0 auto;
+  padding: 32px 0 64px;
+}
+
+.narrow-page > .brand {
+  color: var(--green-dark);
+}
+
+.narrow-page .panel-card {
+  margin-top: 20px;
+}
+
+.public-page {
+  width: min(100% - 32px, 680px);
+  padding-top: 36px;
+}
+
+.plan-summary {
+  margin-bottom: 22px;
+  padding: 16px;
+  border-radius: 10px;
+  background: #f5f8ee;
+}
+
+.plan-summary p {
+  margin: 6px 0 0;
+  color: var(--muted);
+}
+
+.back-link {
+  display: inline-block;
+  margin-bottom: 8px;
+  color: var(--green);
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.back-link:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 720px) {
+  .app-shell {
+    display: block;
+  }
+
+  .sidebar {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 18px;
+  }
+
+  .sidebar .brand {
+    font-size: 21px;
+  }
+
+  .sidebar nav {
+    display: flex;
+    width: auto;
+    margin: 0;
+  }
+
+  .sidebar nav a {
+    padding: 9px;
+    font-size: 14px;
+  }
+
+  .logout-button {
+    min-height: 38px;
+    margin: 0;
+    padding: 6px 11px;
+  }
+
+  .main-content {
+    padding-top: 26px;
+  }
+}
+
+@media (max-width: 520px) {
+  .stats-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .stat-card:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .section-heading,
+  .registration-row {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .copy-row,
+  .form-columns {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+}

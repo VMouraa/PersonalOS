@@ -1,15 +1,17 @@
 from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 import hashlib
+from io import BytesIO
 from threading import Barrier
 
 from django.contrib.auth import get_user_model
 from django.db import close_old_connections
 from django.test import TestCase, TransactionTestCase
 from django.utils import timezone
+from pypdf import PdfReader
 from rest_framework.test import APIClient
 
-from invitations.models import Invitation, Registration
+from invitations.models import ContractDocument, Invitation, Registration
 
 
 class InvitationFlowTests(TestCase):
@@ -163,3 +165,132 @@ class ConcurrentSubmissionTests(TransactionTestCase):
 
         self.assertCountEqual(results, [201, 410])
         self.assertEqual(Registration.objects.filter(invitation=invitation).count(), 1)
+
+
+class ContractDocumentTests(TestCase):
+    def setUp(self):
+        user_model = get_user_model()
+        self.owner = user_model.objects.create_user(
+            username="personal",
+            password="Safe-test-password-2026",
+            first_name="Letícia",
+            last_name="Mendez",
+        )
+        self.invitation = Invitation.objects.create(
+            owner=self.owner,
+            plan="Personal presencial · plano de força",
+            monthly_fee="1234.56",
+            due_day=12,
+            token_digest=hashlib.sha256(b"contract-test").hexdigest(),
+            expires_at=timezone.now() + timedelta(days=1),
+        )
+        self.registration = Registration.objects.create(
+            invitation=self.invitation,
+            name="João da Conceição",
+            email="joao@example.com",
+            whatsapp="+55 67 99123-4567",
+        )
+        self.client = APIClient()
+        self.client.force_authenticate(user=self.owner)
+        self.create_url = f"/api/registrations/{self.registration.pk}/documents/"
+
+    def mark_reviewed(self):
+        return self.client.patch(
+            f"/api/registrations/{self.registration.pk}/",
+            {
+                "name": self.registration.name,
+                "email": self.registration.email,
+                "whatsapp": self.registration.whatsapp,
+                "status": Registration.Status.REVIEWED,
+            },
+            format="json",
+        )
+
+    def emit_document(self):
+        return self.client.post(self.create_url, {}, format="json")
+
+    def test_contract_requires_completed_review_and_contains_portuguese_values(self):
+        before_review = self.emit_document()
+        self.assertEqual(before_review.status_code, 409)
+        self.assertEqual(ContractDocument.objects.count(), 0)
+
+        reviewed = self.mark_reviewed()
+        self.assertEqual(reviewed.status_code, 200)
+        emitted = self.emit_document()
+        self.assertEqual(emitted.status_code, 201)
+        self.assertEqual(emitted.data["snapshot"]["professional_name"], "Letícia Mendez")
+        self.registration.refresh_from_db()
+        self.assertEqual(self.registration.status, Registration.Status.DONE)
+        self.assertEqual(self.emit_document().status_code, 409)
+
+        document = ContractDocument.objects.get(pk=emitted.data["id"])
+        text = "\n".join(
+            page.extract_text() or ""
+            for page in PdfReader(BytesIO(bytes(document.pdf_content))).pages
+        )
+        self.assertIn("João da Conceição", text)
+        self.assertIn("Letícia Mendez", text)
+        self.assertIn("R$ 1.234,56", text)
+        self.assertIn("WhatsApp: +55 67 99123-4567", text)
+
+    def test_other_account_cannot_list_download_or_emit_documents(self):
+        self.assertEqual(self.mark_reviewed().status_code, 200)
+        emitted = self.emit_document()
+        self.assertEqual(emitted.status_code, 201)
+        document_id = emitted.data["id"]
+
+        other = get_user_model().objects.create_user(
+            username="other", password="Safe-test-password-2026"
+        )
+        self.client.force_authenticate(user=other)
+
+        self.assertEqual(self.client.get("/api/documents/").data, [])
+        self.assertEqual(
+            self.client.get(f"/api/documents/{document_id}/download/").status_code,
+            404,
+        )
+        self.assertEqual(self.emit_document().status_code, 404)
+
+    def test_contract_emission_requires_session_csrf(self):
+        self.registration.status = Registration.Status.REVIEWED
+        self.registration.save(update_fields=["status"])
+        client = APIClient(enforce_csrf_checks=True)
+        client.force_login(self.owner)
+
+        self.assertEqual(client.post(self.create_url, {}, format="json").status_code, 403)
+        client.get("/api/csrf/")
+        csrf_token = client.cookies["csrftoken"].value
+        response = client.post(
+            self.create_url,
+            {},
+            format="json",
+            HTTP_X_CSRFTOKEN=csrf_token,
+        )
+        self.assertEqual(response.status_code, 201)
+
+    def test_previous_pdf_and_snapshot_survive_registration_edits(self):
+        self.assertEqual(self.mark_reviewed().status_code, 200)
+        emitted = self.emit_document()
+        self.assertEqual(emitted.status_code, 201)
+        document = ContractDocument.objects.get(pk=emitted.data["id"])
+        original_pdf = bytes(document.pdf_content)
+        original_snapshot = document.snapshot.copy()
+
+        changed = self.client.patch(
+            f"/api/registrations/{self.registration.pk}/",
+            {
+                "name": "João Atualizado",
+                "email": "joao.novo@example.com",
+                "whatsapp": "+55 67 98888-0000",
+                "status": Registration.Status.REVIEW,
+            },
+            format="json",
+        )
+        self.assertEqual(changed.status_code, 200)
+
+        document.refresh_from_db()
+        download = self.client.get(f"/api/documents/{document.pk}/download/")
+        self.assertEqual(document.snapshot, original_snapshot)
+        self.assertEqual(bytes(document.pdf_content), original_pdf)
+        self.assertEqual(download.content, original_pdf)
+        self.assertIn("João da Conceição", original_snapshot["student_name"])

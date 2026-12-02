@@ -3,8 +3,11 @@ from django.urls import include, path
 
 from invitations.views import (
     CsrfTokenView,
+    ContractDocumentDownloadView,
+    ContractDocumentListView,
     InvitationCreateView,
     PublicInvitationView,
+    RegistrationContractCreateView,
     RegistrationDetailView,
     RegistrationListView,
 )
@@ -20,9 +23,20 @@ urlpatterns = [
         name="public-invitation",
     ),
     path("api/registrations/", RegistrationListView.as_view(), name="registration-list"),
+    path("api/documents/", ContractDocumentListView.as_view(), name="contract-document-list"),
+    path(
+        "api/documents/<int:pk>/download/",
+        ContractDocumentDownloadView.as_view(),
+        name="contract-document-download",
+    ),
     path(
         "api/registrations/<int:pk>/",
         RegistrationDetailView.as_view(),
         name="registration-detail",
+    ),
+    path(
+        "api/registrations/<int:pk>/documents/",
+        RegistrationContractCreateView.as_view(),
+        name="registration-document-create",
     ),
 ]

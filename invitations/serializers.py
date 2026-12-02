@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from invitations.models import Invitation, Registration
+from invitations.models import ContractDocument, Invitation, Registration
 
 
 class InvitationCreateSerializer(serializers.ModelSerializer):
@@ -49,8 +49,38 @@ class RegistrationSerializer(serializers.ModelSerializer):
 
 
 class RegistrationReviewSerializer(serializers.ModelSerializer):
-    status = serializers.ChoiceField(choices=Registration.Status.choices, required=False)
+    status = serializers.ChoiceField(
+        choices=(
+            (Registration.Status.REVIEW, Registration.Status.REVIEW.label),
+            (Registration.Status.REVIEWED, Registration.Status.REVIEWED.label),
+        ),
+        required=False,
+    )
 
     class Meta:
         model = Registration
         fields = ("name", "email", "whatsapp", "status")
+
+
+class ContractDocumentSerializer(serializers.ModelSerializer):
+    download_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ContractDocument
+        fields = (
+            "id",
+            "registration_id",
+            "snapshot",
+            "created_at",
+            "download_url",
+        )
+        read_only_fields = fields
+
+    def get_download_url(self, document):
+        from rest_framework.reverse import reverse
+
+        return reverse(
+            "contract-document-download",
+            kwargs={"pk": document.pk},
+            request=self.context.get("request"),
+        )
