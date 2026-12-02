@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Entrar | TrainerOS</title>
+<body>
+  <main>
+    <h1>Entrar no TrainerOS</h1>
+    {% if form.errors %}<p role="alert">Usuário ou senha inválidos.</p>{% endif %}
+    <form method="post">
+      {% csrf_token %}
+      <label for="id_username">Usuário</label>
+      <input id="id_username" name="username" autocomplete="username" required>
+      <label for="id_password">Senha</label>
+      <input id="id_password" name="password" type="password" autocomplete="current-password" required>
+      <input type="hidden" name="next" value="{{ next }}">
+      <button type="submit">Entrar</button>
+    </form>
+  </main>
+</body>
+</html>
