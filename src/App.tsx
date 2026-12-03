@@ -520,15 +520,30 @@ function PublicFormPage() {
         ) : error && !invitation ? (
           <Notice kind="error">{error}</Notice>
         ) : submitted ? (
-          <div role="status">
+          <div className="public-confirmation" role="status" aria-live="polite">
+            <span className="confirmation-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none">
+                <path d="m6 12.5 4 4 8-9" />
+              </svg>
+            </span>
             <h2>Dados enviados</h2>
-            <p>Seu cadastro foi enviado à personal para revisão.</p>
+            <p>Seu cadastro foi enviado à personal para revisão. Ela vai conferir as informações e entrar em contato para confirmar os próximos passos.</p>
           </div>
         ) : invitation ? (
           <>
-            <div className="plan-summary">
+            <div className="plan-summary" aria-label="Resumo do plano">
+              <span className="plan-summary-label">Seu plano</span>
               <strong>{invitation.plan}</strong>
-              <p>{formatMoney(invitation.monthly_fee)} · vencimento dia {invitation.due_day}</p>
+              <div className="plan-details">
+                <div>
+                  <span>Mensalidade</span>
+                  <strong>{formatMoney(invitation.monthly_fee)}</strong>
+                </div>
+                <div>
+                  <span>Vencimento</span>
+                  <strong>Dia {invitation.due_day}</strong>
+                </div>
+              </div>
             </div>
             {error && <Notice kind="error">{error}</Notice>}
             <form className="form-grid" onSubmit={submit}>
@@ -567,7 +582,10 @@ function PublicFormPage() {
                   onChange={(event) => setValues({ ...values, whatsapp: event.target.value })}
                 />
               </label>
-              <button disabled={sending}>{sending ? "Enviando..." : "Enviar dados"}</button>
+              <button className="public-submit" disabled={sending} aria-busy={sending}>
+                <span>{sending ? "Enviando..." : "Enviar dados"}</span>
+                {sending && <span className="submit-spinner" aria-hidden="true" />}
+              </button>
             </form>
           </>
         ) : null}
