@@ -159,8 +159,7 @@ export default function AgendaPage() {
       <section className="panel-card agenda-day-panel" aria-label="Dia da agenda">
         <div className="section-heading agenda-day-heading">
           <div>
-            <h2>Agenda do dia</h2>
-            <p className="muted">{displayDay(day)}</p>
+            <h2><time dateTime={day}>{displayDay(day)}</time></h2>
           </div>
           <div className="agenda-date-controls">
             <button type="button" className="secondary agenda-day-step" aria-label="Dia anterior" disabled={busy !== null} onClick={() => moveDay(-1)}>‹</button>
@@ -184,15 +183,19 @@ export default function AgendaPage() {
           <div className="section-heading agenda-list-heading">
             <div>
               <h2 id="agenda-list-title">Aulas</h2>
-              <p className="muted">{lessons.length === 1 ? "1 aula neste dia" : `${lessons.length} aulas neste dia`}</p>
             </div>
+            {!lessonsLoading && !loadError && (
+              <span className="agenda-lesson-count">{lessons.length} {lessons.length === 1 ? "aula" : "aulas"}</span>
+            )}
           </div>
           {lessonsLoading ? (
-            <p className="muted" role="status">Carregando agenda…</p>
+            <div className="agenda-loading-rows" role="status" aria-label="Atualizando horários">
+              <span /><span /><span />
+            </div>
           ) : loadError ? null : lessons.length === 0 ? (
             <p className="empty-state" role="status">Nenhuma aula agendada para este dia.</p>
           ) : (
-            <div className="lesson-list">
+            <div className="lesson-list" key={day}>
               {lessons.map((lesson) => (
                 <article className="lesson-row" key={lesson.id}>
                   <time className="lesson-time" dateTime={`${lesson.lesson_date}T${lesson.start_time}`}>
@@ -215,10 +218,10 @@ export default function AgendaPage() {
                         </>
                       ) : lesson.attendance_status === "present" ? (
                         <button type="button" className="secondary" disabled={busy !== null} aria-busy={busy === lesson.id}
-                          onClick={() => void updateAttendance(lesson, "absent")}>Corrigir para falta</button>
+                          onClick={() => void updateAttendance(lesson, "absent")}>Marcar falta</button>
                       ) : (
                         <button type="button" disabled={busy !== null} aria-busy={busy === lesson.id}
-                          onClick={() => void updateAttendance(lesson, "present")}>Corrigir para presente</button>
+                          onClick={() => void updateAttendance(lesson, "present")}>Marcar presente</button>
                       )}
                     </div>
                   </div>
@@ -230,13 +233,12 @@ export default function AgendaPage() {
 
         <section className="panel-card agenda-create-panel" aria-labelledby="agenda-create-title">
           <h2 id="agenda-create-title">Agendar aula avulsa</h2>
-          <p className="muted">Escolha um aluno com revisão concluída e defina o horário.</p>
           <form className="form-grid" onSubmit={createLesson}>
             <label>
               Aluno
               <select required value={studentId} disabled={studentsLoading || Boolean(loadError) || busy !== null}
                 onChange={(event) => setStudentId(event.target.value)}>
-                <option value="">Selecione um aluno</option>
+                <option value="">Selecione…</option>
                 {students.map((student) => <option key={student.id} value={student.id}>{student.name} · {student.plan}</option>)}
               </select>
             </label>
@@ -248,8 +250,7 @@ export default function AgendaPage() {
               <input type="time" required value={startTime} disabled={busy !== null}
                 onChange={(event) => setStartTime(event.target.value)} />
             </label>
-            <p className="agenda-selected-day">Data da aula: <strong>{displayDay(day)}</strong></p>
-            <button disabled={!studentId || !startTime || studentsLoading || Boolean(loadError) || busy !== null}
+            <button className="agenda-submit" disabled={!studentId || !startTime || studentsLoading || Boolean(loadError) || busy !== null}
               aria-busy={busy === "creating"}>
               {busy === "creating" ? "Agendando…" : "Agendar aula"}
             </button>

@@ -120,8 +120,7 @@ export default function App() {
         element={
           <RequireAuth auth={auth} error={authError}>
             <PanelLayout onLogout={handleLogout}>
-              <PageHeading eyebrow="Organização" title="Agenda e presença"
-                subtitle="Agende aulas avulsas e acompanhe a presença dos seus alunos." />
+              <PageHeading className="agenda-screen-heading" eyebrow="Organização" title="Agenda" />
               {authError && <Notice kind="error">{authError}</Notice>}
               <AgendaPage />
             </PanelLayout>
@@ -1027,19 +1026,21 @@ function Brand() {
 }
 
 function PageHeading({
+  className,
   eyebrow,
   title,
   subtitle,
 }: {
+  className?: string;
   eyebrow: string;
   title: string;
-  subtitle: string;
+  subtitle?: string;
 }) {
   return (
-    <header className="page-heading">
+    <header className={className ? `page-heading ${className}` : "page-heading"}>
       <span className="pill">{eyebrow}</span>
       <h1>{title}</h1>
-      <p className="muted">{subtitle}</p>
+      {subtitle && <p className="muted">{subtitle}</p>}
     </header>
   );
 }

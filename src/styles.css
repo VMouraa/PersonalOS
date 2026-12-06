@@ -347,7 +347,22 @@ label {
 
 .agenda-page {
   display: grid;
-  gap: 16px;
+  gap: 12px;
+}
+
+.agenda-screen-heading {
+  margin: 0 0 2px;
+}
+
+.agenda-screen-heading > .pill,
+.agenda-screen-heading > p {
+  display: none;
+}
+
+.agenda-screen-heading h1 {
+  margin: 0;
+  font-size: clamp(27px, 3vw, 34px);
+  line-height: 1.15;
 }
 
 .agenda-day-panel,
@@ -358,24 +373,20 @@ label {
 }
 
 .agenda-day-heading {
-  align-items: flex-end;
+  align-items: center;
   margin-bottom: 0;
 }
 
 .agenda-day-heading h2,
 .agenda-create-panel h2 {
-  font-size: 21px;
-  letter-spacing: -0.025em;
-}
-
-.agenda-day-heading p {
-  margin: 5px 0 0;
+  font-size: 17px;
+  letter-spacing: -0.02em;
 }
 
 .agenda-date-controls {
   display: flex;
-  align-items: flex-end;
-  gap: 8px;
+  align-items: center;
+  gap: 6px;
 }
 
 .agenda-date-label {
@@ -406,16 +417,42 @@ label {
 }
 
 .agenda-list-heading {
-  align-items: flex-start;
-  margin-bottom: 14px;
-}
-
-.agenda-list-heading p {
-  margin: 5px 0 0;
+  align-items: center;
+  margin-bottom: 10px;
 }
 
 .lesson-list {
   display: grid;
+  animation: agenda-view-enter 180ms ease-out both;
+}
+
+.agenda-lesson-count {
+  flex: 0 0 auto;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-loading-rows {
+  display: grid;
+  min-height: 288px;
+  align-content: start;
+}
+
+.agenda-loading-rows span {
+  display: block;
+  height: 82px;
+  border-top: 1px solid var(--line);
+}
+
+.agenda-loading-rows span::after {
+  display: block;
+  width: 56%;
+  height: 12px;
+  margin: 24px 0 0 80px;
+  border-radius: 6px;
+  background: #f0f3ee;
+  content: "";
 }
 
 .lesson-row {
@@ -423,7 +460,7 @@ label {
   grid-template-columns: 66px minmax(0, 1fr);
   gap: 14px;
   align-items: start;
-  padding: 16px 0;
+  padding: 13px 0;
   border-top: 1px solid var(--line);
 }
 
@@ -478,29 +515,30 @@ label {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 12px;
+  margin-top: 9px;
 }
 
 .lesson-actions button {
   min-height: 44px;
 }
 
-.agenda-create-panel > p {
-  margin: 7px 0 20px;
-  line-height: 1.55;
+.agenda-create-panel h2 {
+  margin-bottom: 12px;
 }
 
-.agenda-selected-day {
-  margin: 0;
-  color: var(--muted);
-  line-height: 1.5;
+.agenda-create-panel .form-grid {
+  gap: 12px;
 }
 
-.agenda-selected-day strong {
-  color: var(--green-dark);
+.agenda-submit {
+  min-width: 100%;
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .agenda-page .lesson-list {
+    animation: none;
+  }
+
   .agenda-page .lesson-status,
   .agenda-page button {
     transition: none;
@@ -514,13 +552,19 @@ label {
 
 .agenda-tabs {
   display: flex;
-  flex-wrap: wrap;
+  width: fit-content;
+  max-width: 100%;
   gap: 8px;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: white;
 }
 
 .agenda-tab {
   min-width: 112px;
   border-color: transparent;
+  border-radius: 9px;
   background: transparent;
   color: var(--green-dark);
   transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
@@ -544,18 +588,13 @@ label {
 }
 
 .makeups-heading {
-  align-items: flex-start;
-  margin-bottom: 8px;
+  align-items: center;
+  margin-bottom: 4px;
 }
 
 .makeups-heading h2 {
   font-size: 21px;
   letter-spacing: -0.025em;
-}
-
-.makeups-heading p {
-  margin: 6px 0 0;
-  line-height: 1.5;
 }
 
 .makeups-count {
@@ -576,7 +615,7 @@ label {
 
 .makeup-card {
   min-width: 0;
-  padding: 17px 0;
+  padding: 14px 0;
   border-top: 1px solid var(--line);
   animation: agenda-view-enter 180ms ease-out both;
 }
@@ -625,7 +664,7 @@ label {
   display: grid;
   gap: 4px;
   margin-top: 14px;
-  padding: 12px 14px;
+  padding: 10px 12px;
   border-left: 3px solid var(--green);
   border-radius: 0 9px 9px 0;
   background: #f3f7f0;
@@ -1056,10 +1095,39 @@ label {
     grid-template-columns: minmax(0, 1fr);
   }
 
+  .agenda-screen-heading {
+    margin-bottom: 0;
+  }
+
+  .agenda-screen-heading h1 {
+    font-size: 27px;
+  }
+
+  .agenda-tabs {
+    width: 100%;
+    gap: 4px;
+  }
+
+  .agenda-tab {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .agenda-day-panel,
+  .agenda-list-panel,
+  .agenda-create-panel {
+    padding: 15px;
+  }
+
   .agenda-day-heading {
     align-items: stretch;
     flex-direction: column;
-    gap: 14px;
+    gap: 10px;
+  }
+
+  .agenda-day-heading h2 {
+    font-size: 16px;
+    line-height: 1.35;
   }
 
   .agenda-date-controls {
@@ -1086,9 +1154,59 @@ label {
     padding-inline: 8px;
   }
 
+  .agenda-columns > .agenda-create-panel {
+    order: -1;
+  }
+
+  .agenda-create-panel h2 {
+    display: none;
+  }
+
+  .agenda-create-panel {
+    padding: 0;
+    border: 0;
+    background: transparent;
+  }
+
+  .agenda-create-panel .form-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(118px, 0.72fr);
+    gap: 8px;
+  }
+
+  .agenda-create-panel .form-grid label {
+    gap: 5px;
+    font-size: 14px;
+  }
+
+  .agenda-create-panel .form-grid > .empty-state,
+  .agenda-submit {
+    grid-column: 1 / -1;
+  }
+
+  .agenda-submit {
+    width: 100%;
+  }
+
+  .agenda-list-heading {
+    margin-bottom: 8px;
+  }
+
+  .agenda-list-heading h2 {
+    font-size: 18px;
+  }
+
+  .agenda-loading-rows {
+    min-height: 258px;
+  }
+
+  .agenda-loading-rows span {
+    height: 74px;
+  }
+
   .lesson-row {
-    grid-template-columns: 56px minmax(0, 1fr);
-    gap: 10px;
+    grid-template-columns: 54px minmax(0, 1fr);
+    gap: 9px;
+    padding: 11px 0;
   }
 
   .lesson-heading-row {
@@ -1097,6 +1215,9 @@ label {
 
   .lesson-actions button {
     flex: 1 1 auto;
+    min-width: 0;
+    padding-inline: 11px;
+    font-size: 14px;
   }
 
   .stats-grid {
