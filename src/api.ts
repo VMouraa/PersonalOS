@@ -52,6 +52,42 @@ export interface RegistrationInput {
   whatsapp: string;
 }
 
+export interface MonthlyFee {
+  id: number;
+  registration_id: number;
+  student_name: string;
+  reference_month: string;
+  amount: string;
+  due_date: string;
+  paid_at: string | null;
+  status: "open" | "overdue" | "paid";
+  created_at: string;
+}
+
+export interface ScheduledLesson {
+  id: number;
+  student_id: number;
+  student_name: string;
+  lesson_date: string;
+  start_time: string;
+  attendance_status: "scheduled" | "present" | "absent";
+}
+
+export interface MakeupAppointment {
+  id: number;
+  status: "scheduled" | "completed" | "cancelled" | "missed";
+  lesson: ScheduledLesson;
+  created_at: string;
+}
+
+export interface MakeupCase {
+  id: number;
+  status: "pending" | "scheduled" | "completed";
+  original: ScheduledLesson;
+  replacement: MakeupAppointment | null;
+  appointments: MakeupAppointment[];
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
