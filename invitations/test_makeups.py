@@ -273,4 +273,3 @@ class MakeupApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data[0]["original"]["id"], lesson.pk)
         self.assertEqual(response.data[0]["status"], MakeupCase.Status.PENDING)
-

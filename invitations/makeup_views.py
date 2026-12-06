@@ -152,4 +152,3 @@ class MakeupCancelView(APIView):
         case.save(update_fields=["status", "updated_at"])
         case = makeup_case_queryset(request.user).get(pk=case.pk)
         return Response(MakeupCaseSerializer(case).data)
-

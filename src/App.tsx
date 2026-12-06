@@ -108,6 +108,14 @@ export default function App() {
       />
       <Route path="/convite/:token" element={<PublicFormPage />} />
       <Route
+        path="/painel/alunos"
+        element={
+          <RequireAuth auth={auth} error={authError}>
+            <StudentsPage onLogout={handleLogout} error={authError} />
+          </RequireAuth>
+        }
+      />
+      <Route
         path="/painel/agenda"
         element={
           <RequireAuth auth={auth} error={authError}>
@@ -407,6 +415,124 @@ function Dashboard({
         )}
       </section>
     </PanelLayout>
+  );
+}
+
+function StudentsPage({
+  onLogout,
+  error: authError,
+}: {
+  onLogout: () => void;
+  error: string;
+}) {
+  const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [search, setSearch] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError("");
+    void apiRequest<Registration[]>("/api/registrations/", { signal: controller.signal })
+      .then((data) => {
+        if (!controller.signal.aborted) setRegistrations(data);
+      })
+      .catch((requestError: unknown) => {
+        if (!controller.signal.aborted) setError(errorMessage(requestError));
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [refreshKey]);
+
+  return (
+    <PanelLayout onLogout={onLogout}>
+      <PageHeading
+        eyebrow="Painel da personal"
+        title="Alunos"
+        subtitle="Consulte os alunos com revisão concluída e acesse seus cadastros."
+      />
+      {authError && <Notice kind="error">{authError}</Notice>}
+      <StudentsPanel
+        registrations={registrations}
+        loading={loading}
+        error={error}
+        search={search}
+        onSearchChange={setSearch}
+        onRefresh={() => setRefreshKey((current) => current + 1)}
+      />
+    </PanelLayout>
+  );
+}
+
+export function StudentsPanel({
+  registrations,
+  loading,
+  error,
+  search,
+  onSearchChange,
+  onRefresh,
+}: {
+  registrations: Registration[];
+  loading: boolean;
+  error: string;
+  search: string;
+  onSearchChange: (value: string) => void;
+  onRefresh: () => void;
+}) {
+  const students = registrations.filter((registration) =>
+    registration.status === "reviewed" || registration.status === "done",
+  );
+  const normalizeName = (value: string) => value.trim().normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "").toLocaleLowerCase("pt-BR");
+  const query = normalizeName(search);
+  const matches = students.filter((student) => normalizeName(student.name).includes(query));
+
+  return (
+    <section className="panel-card">
+      <div className="section-heading">
+        <div>
+          <h2>Cadastros revisados</h2>
+          <p className="muted">Somente alunos da sua conta, incluindo os que já têm contrato emitido.</p>
+        </div>
+        <button type="button" className="secondary" disabled={loading} onClick={onRefresh}>Atualizar</button>
+      </div>
+      <label>
+        Buscar por nome
+        <input type="search" name="student-search" value={search}
+          onChange={(event) => onSearchChange(event.target.value)} />
+      </label>
+      {loading ? (
+        <LoadingState />
+      ) : error ? (
+        <Notice kind="error">{error}</Notice>
+      ) : students.length === 0 ? (
+        <p className="empty-state" role="status">Nenhum aluno com revisão concluída. Conclua a revisão de um cadastro no painel.</p>
+      ) : matches.length === 0 ? (
+        <p className="empty-state" role="status">Nenhum aluno encontrado para esta busca.</p>
+      ) : (
+        <>
+          <p className="muted" role="status">{matches.length} {matches.length === 1 ? "aluno encontrado" : "alunos encontrados"}.</p>
+          <div className="registration-list">
+            {matches.map((student) => (
+              <article className="registration-row" key={student.id}>
+                <div className="student-details">
+                  <strong>{student.name}</strong>
+                  <p className="muted">{student.plan}</p>
+                  <p className="muted">WhatsApp: {student.whatsapp}</p>
+                </div>
+                <Link className="button secondary" aria-label={`Abrir revisão de ${student.name}`} to={`/painel/${student.id}`}>
+                  Abrir revisão
+                </Link>
+              </article>
+            ))}
+          </div>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -877,7 +1003,8 @@ function PanelLayout({
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Painel">
-          <NavLink to="/painel" end>Alunos</NavLink>
+          <NavLink to="/painel" end>Painel</NavLink>
+          <NavLink to="/painel/alunos">Alunos</NavLink>
           <NavLink to="/painel/agenda">Agenda</NavLink>
           <NavLink to="/painel/mensalidades">Mensalidades</NavLink>
           <NavLink to="/painel/documentos">Documentos</NavLink>

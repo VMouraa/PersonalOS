@@ -54,4 +54,3 @@ class MakeupCaseSerializer(serializers.ModelSerializer):
         else:
             appointment = None
         return MakeupAppointmentSerializer(appointment).data if appointment else None
-
