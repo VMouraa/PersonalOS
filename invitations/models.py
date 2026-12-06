@@ -3,6 +3,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
+from django.utils import timezone
 
 
 class Invitation(models.Model):
@@ -67,3 +68,39 @@ class ContractDocument(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+
+class MonthlyFee(models.Model):
+    registration = models.ForeignKey(
+        Registration, on_delete=models.PROTECT, related_name="monthly_fees",
+    )
+    reference_month = models.DateField(db_index=True)
+    amount = models.DecimalField(
+        max_digits=7, decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    due_date = models.DateField()
+    paid_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["due_date", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["registration", "reference_month"],
+                name="unique_fee_registration_month",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reference_month__day=1),
+                name="fee_reference_is_month_start",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__gt=0), name="fee_amount_positive",
+            ),
+        ]
+
+    @property
+    def status(self):
+        if self.paid_at is not None:
+            return "paid"
+        return "overdue" if self.due_date < timezone.localdate() else "open"

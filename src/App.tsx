@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Link,
+  NavLink,
   Navigate,
   Route,
   Routes,
@@ -8,6 +9,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import type { FormEvent, ReactNode } from "react";
+import MonthlyFeesPage from "./MonthlyFeesPage";
 import {
   ApiError,
   apiRequest,
@@ -104,6 +106,19 @@ export default function App() {
         }
       />
       <Route path="/convite/:token" element={<PublicFormPage />} />
+      <Route
+        path="/painel/mensalidades"
+        element={
+          <RequireAuth auth={auth} error={authError}>
+            <PanelLayout onLogout={handleLogout}>
+              <PageHeading eyebrow="Controle manual" title="Mensalidades"
+                subtitle="Registre as mensalidades e acompanhe os pagamentos de cada mês." />
+              {authError && <Notice kind="error">{authError}</Notice>}
+              <MonthlyFeesPage />
+            </PanelLayout>
+          </RequireAuth>
+        }
+      />
       <Route
         path="/painel"
         element={
@@ -848,8 +863,9 @@ function PanelLayout({
       <aside className="sidebar">
         <Brand />
         <nav aria-label="Painel">
-          <Link to="/painel" aria-current="page">Alunos</Link>
-          <Link to="/painel/documentos">Documentos</Link>
+          <NavLink to="/painel" end>Alunos</NavLink>
+          <NavLink to="/painel/mensalidades">Mensalidades</NavLink>
+          <NavLink to="/painel/documentos">Documentos</NavLink>
         </nav>
         <button className="logout-button" type="button" onClick={onLogout}>
           Sair

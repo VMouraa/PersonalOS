@@ -52,6 +52,18 @@ export interface RegistrationInput {
   whatsapp: string;
 }
 
+export interface MonthlyFee {
+  id: number;
+  registration_id: number;
+  student_name: string;
+  reference_month: string;
+  amount: string;
+  due_date: string;
+  paid_at: string | null;
+  status: "open" | "overdue" | "paid";
+  created_at: string;
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,

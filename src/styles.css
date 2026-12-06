@@ -23,7 +23,8 @@ body {
 }
 
 button,
-input {
+input,
+select {
   font: inherit;
 }
 
@@ -70,7 +71,8 @@ button:disabled {
   background: #f1f5f1;
 }
 
-input {
+input,
+select {
   width: 100%;
   min-height: 44px;
   padding: 10px 12px;
@@ -81,6 +83,7 @@ input {
 }
 
 input:focus-visible,
+select:focus-visible,
 button:focus-visible,
 a:focus-visible {
   outline: 3px solid #9bcfba;
@@ -93,6 +96,7 @@ a:focus-visible {
 }
 
 .main-content input:focus-visible,
+.main-content select:focus-visible,
 .main-content button:focus-visible,
 .main-content a:focus-visible {
   outline-color: var(--green);
@@ -316,6 +320,29 @@ label {
 .registration-row p {
   margin: 4px 0 0;
 }
+
+.billing-page select {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.billing-details {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fee-status {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.fee-status-open { background: #fff3d1; color: #654800; }
+.fee-status-overdue { background: #fff4f2; color: var(--danger); }
+.fee-status-paid { background: #eaf4e5; color: var(--green-dark); }
 
 .empty-state {
   padding: 16px 0;
@@ -542,6 +569,7 @@ label {
 
   .sidebar {
     flex-direction: row;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
@@ -554,11 +582,15 @@ label {
 
   .sidebar nav {
     display: flex;
-    width: auto;
+    flex-wrap: wrap;
+    order: 1;
+    width: 100%;
     margin: 0;
   }
 
   .sidebar nav a {
+    flex: 1;
+    justify-content: center;
     padding: 9px;
     font-size: 14px;
   }
