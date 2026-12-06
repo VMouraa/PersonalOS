@@ -7,6 +7,12 @@ from invitations.agenda_views import (
     LessonListCreateView,
     LessonStudentListView,
 )
+from invitations.makeup_views import (
+    MakeupCancelView,
+    MakeupCaseListView,
+    MakeupRescheduleView,
+    MakeupScheduleView,
+)
 
 from invitations.views import (
     CsrfTokenView,
@@ -28,6 +34,10 @@ urlpatterns = [
     path("api/lessons/students/", LessonStudentListView.as_view(), name="lesson-students"),
     path("api/lessons/", LessonListCreateView.as_view(), name="lesson-list-create"),
     path("api/lessons/<int:pk>/attendance/", LessonAttendanceUpdateView.as_view(), name="lesson-attendance"),
+    path("api/makeups/", MakeupCaseListView.as_view(), name="makeup-list"),
+    path("api/lessons/<int:pk>/makeup/", MakeupScheduleView.as_view(), name="makeup-schedule"),
+    path("api/makeups/<int:pk>/reschedule/", MakeupRescheduleView.as_view(), name="makeup-reschedule"),
+    path("api/makeups/<int:pk>/cancel/", MakeupCancelView.as_view(), name="makeup-cancel"),
     path("api/invitations/", InvitationCreateView.as_view(), name="invitation-create"),
     path(
         "api/public/invitations/<str:token>/",

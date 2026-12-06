@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiRequest, errorMessage, type Registration, type ScheduledLesson } from "./api";
+import ReplacementsPanel from "./ReplacementsPanel";
 
 type AttendanceStatus = ScheduledLesson["attendance_status"];
 
@@ -29,6 +30,8 @@ const attendanceLabels: Record<AttendanceStatus, string> = {
 
 export default function AgendaPage() {
   const [day, setDay] = useState(localDay);
+  const [view, setView] = useState<"agenda" | "replacements">("agenda");
+  const [lessonRefresh, setLessonRefresh] = useState(0);
   const [students, setStudents] = useState<Registration[]>([]);
   const [lessons, setLessons] = useState<ScheduledLesson[]>([]);
   const [studentId, setStudentId] = useState("");
@@ -70,7 +73,7 @@ export default function AgendaPage() {
         if (!controller.signal.aborted) setLessonsLoading(false);
       });
     return () => controller.abort();
-  }, [day]);
+  }, [day, lessonRefresh]);
 
   async function createLesson(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -133,6 +136,26 @@ export default function AgendaPage() {
 
   return (
     <div className="agenda-page">
+      <div className="agenda-tabs" role="group" aria-label="Visão da agenda">
+        <button type="button" aria-pressed={view === "agenda"}
+          className={view === "agenda" ? "agenda-tab agenda-tab-active" : "agenda-tab"}
+          onClick={() => setView("agenda")}>Agenda</button>
+        <button type="button" aria-pressed={view === "replacements"}
+          className={view === "replacements" ? "agenda-tab agenda-tab-active" : "agenda-tab"}
+          onClick={() => setView("replacements")}>Reposições</button>
+      </div>
+
+      {view === "replacements" ? (
+        <ReplacementsPanel
+          onChanged={() => setLessonRefresh((current) => current + 1)}
+          onOpenAgenda={(replacementDay) => {
+            setDay(replacementDay);
+            setView("agenda");
+            setNotice("");
+            setActionError("");
+          }}
+        />
+      ) : <>
       <section className="panel-card agenda-day-panel" aria-label="Dia da agenda">
         <div className="section-heading agenda-day-heading">
           <div>
@@ -233,6 +256,7 @@ export default function AgendaPage() {
           </form>
         </section>
       </div>
+      </>}
     </div>
   );
 }

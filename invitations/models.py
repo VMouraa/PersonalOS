@@ -115,6 +115,13 @@ class ScheduledLesson(models.Model):
     registration = models.ForeignKey(
         Registration, on_delete=models.CASCADE, related_name="scheduled_lessons",
     )
+    replacement_for = models.ForeignKey(
+        "self",
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="replacement_lessons",
+    )
     lesson_date = models.DateField(db_index=True)
     start_time = models.TimeField()
     attendance_status = models.CharField(
@@ -128,3 +135,62 @@ class ScheduledLesson(models.Model):
     class Meta:
         ordering = ["lesson_date", "start_time", "id"]
         indexes = [models.Index(fields=["lesson_date", "start_time"])]
+
+
+class MakeupCase(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendente"
+        SCHEDULED = "scheduled", "Agendada"
+        COMPLETED = "completed", "Concluída"
+
+    original_lesson = models.OneToOneField(
+        ScheduledLesson,
+        on_delete=models.CASCADE,
+        related_name="makeup_case",
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.PENDING,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["original_lesson__lesson_date", "original_lesson__start_time", "id"]
+
+
+class MakeupAppointment(models.Model):
+    class Status(models.TextChoices):
+        SCHEDULED = "scheduled", "Agendada"
+        COMPLETED = "completed", "Concluída"
+        CANCELLED = "cancelled", "Cancelada"
+        MISSED = "missed", "Falta"
+
+    makeup_case = models.ForeignKey(
+        MakeupCase,
+        on_delete=models.CASCADE,
+        related_name="appointments",
+    )
+    lesson = models.OneToOneField(
+        ScheduledLesson,
+        on_delete=models.CASCADE,
+        related_name="makeup_appointment",
+    )
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.SCHEDULED,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["makeup_case"],
+                condition=models.Q(status="scheduled"),
+                name="unique_active_makeup_per_case",
+            ),
+        ]

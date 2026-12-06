@@ -73,6 +73,21 @@ export interface ScheduledLesson {
   attendance_status: "scheduled" | "present" | "absent";
 }
 
+export interface MakeupAppointment {
+  id: number;
+  status: "scheduled" | "completed" | "cancelled" | "missed";
+  lesson: ScheduledLesson;
+  created_at: string;
+}
+
+export interface MakeupCase {
+  id: number;
+  status: "pending" | "scheduled" | "completed";
+  original: ScheduledLesson;
+  replacement: MakeupAppointment | null;
+  appointments: MakeupAppointment[];
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
