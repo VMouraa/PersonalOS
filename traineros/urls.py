@@ -2,6 +2,11 @@ from django.contrib import admin
 from django.urls import include, path
 
 from invitations.billing_views import MonthlyFeeListCreateView, MonthlyFeePayView
+from invitations.agenda_views import (
+    LessonAttendanceUpdateView,
+    LessonListCreateView,
+    LessonStudentListView,
+)
 
 from invitations.views import (
     CsrfTokenView,
@@ -20,6 +25,9 @@ urlpatterns = [
     path("api/csrf/", CsrfTokenView.as_view(), name="csrf-token"),
     path("api/monthly-fees/", MonthlyFeeListCreateView.as_view(), name="monthly-fee-list-create"),
     path("api/monthly-fees/<int:pk>/pay/", MonthlyFeePayView.as_view(), name="monthly-fee-pay"),
+    path("api/lessons/students/", LessonStudentListView.as_view(), name="lesson-students"),
+    path("api/lessons/", LessonListCreateView.as_view(), name="lesson-list-create"),
+    path("api/lessons/<int:pk>/attendance/", LessonAttendanceUpdateView.as_view(), name="lesson-attendance"),
     path("api/invitations/", InvitationCreateView.as_view(), name="invitation-create"),
     path(
         "api/public/invitations/<str:token>/",

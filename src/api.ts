@@ -64,6 +64,15 @@ export interface MonthlyFee {
   created_at: string;
 }
 
+export interface ScheduledLesson {
+  id: number;
+  student_id: number;
+  student_name: string;
+  lesson_date: string;
+  start_time: string;
+  attendance_status: "scheduled" | "present" | "absent";
+}
+
 export class ApiError extends Error {
   constructor(
     public readonly status: number,

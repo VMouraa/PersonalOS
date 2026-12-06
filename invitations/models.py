@@ -104,3 +104,27 @@ class MonthlyFee(models.Model):
         if self.paid_at is not None:
             return "paid"
         return "overdue" if self.due_date < timezone.localdate() else "open"
+
+
+class ScheduledLesson(models.Model):
+    class AttendanceStatus(models.TextChoices):
+        SCHEDULED = "scheduled", "Agendada"
+        PRESENT = "present", "Presente"
+        ABSENT = "absent", "Falta"
+
+    registration = models.ForeignKey(
+        Registration, on_delete=models.CASCADE, related_name="scheduled_lessons",
+    )
+    lesson_date = models.DateField(db_index=True)
+    start_time = models.TimeField()
+    attendance_status = models.CharField(
+        max_length=10,
+        choices=AttendanceStatus.choices,
+        default=AttendanceStatus.SCHEDULED,
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["lesson_date", "start_time", "id"]
+        indexes = [models.Index(fields=["lesson_date", "start_time"])]

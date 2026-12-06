@@ -344,6 +344,168 @@ label {
 .fee-status-overdue { background: #fff4f2; color: var(--danger); }
 .fee-status-paid { background: #eaf4e5; color: var(--green-dark); }
 
+.agenda-page {
+  display: grid;
+  gap: 16px;
+}
+
+.agenda-day-panel,
+.agenda-list-panel,
+.agenda-create-panel {
+  min-width: 0;
+  margin-top: 0;
+}
+
+.agenda-day-heading {
+  align-items: flex-end;
+  margin-bottom: 0;
+}
+
+.agenda-day-heading h2,
+.agenda-create-panel h2 {
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+
+.agenda-day-heading p {
+  margin: 5px 0 0;
+}
+
+.agenda-date-controls {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.agenda-date-label {
+  width: 170px;
+  gap: 5px;
+  font-size: 13px;
+}
+
+.agenda-day-step {
+  width: 44px;
+  padding: 8px;
+  font-size: 21px;
+}
+
+.agenda-today {
+  min-width: 58px;
+}
+
+.agenda-notice {
+  margin: 0;
+}
+
+.agenda-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(290px, 0.8fr);
+  align-items: start;
+  gap: 16px;
+}
+
+.agenda-list-heading {
+  align-items: flex-start;
+  margin-bottom: 14px;
+}
+
+.agenda-list-heading p {
+  margin: 5px 0 0;
+}
+
+.lesson-list {
+  display: grid;
+}
+
+.lesson-row {
+  display: grid;
+  grid-template-columns: 66px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+  padding: 16px 0;
+  border-top: 1px solid var(--line);
+}
+
+.lesson-time {
+  padding-top: 2px;
+  color: var(--green);
+  font-size: 19px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.lesson-content {
+  min-width: 0;
+}
+
+.lesson-heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lesson-heading-row h3 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: 16px;
+}
+
+.lesson-status {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 20px;
+  background: #eef0ea;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 700;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.lesson-status-present {
+  background: #eaf4e5;
+  color: #286047;
+}
+
+.lesson-status-absent {
+  background: #fff4f2;
+  color: var(--danger);
+}
+
+.lesson-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.lesson-actions button {
+  min-height: 44px;
+}
+
+.agenda-create-panel > p {
+  margin: 7px 0 20px;
+  line-height: 1.55;
+}
+
+.agenda-selected-day {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.5;
+}
+
+.agenda-selected-day strong {
+  color: var(--green-dark);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .agenda-page .lesson-status,
+  .agenda-page button {
+    transition: none;
+  }
+}
+
 .empty-state {
   padding: 16px 0;
   color: var(--muted);
@@ -607,6 +769,53 @@ label {
 }
 
 @media (max-width: 520px) {
+  .agenda-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .agenda-day-heading {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .agenda-date-controls {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px 58px;
+    gap: 6px;
+  }
+
+  .agenda-date-label {
+    width: auto;
+  }
+
+  .agenda-date-label > span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+
+  .agenda-date-label input {
+    min-width: 0;
+    padding-inline: 8px;
+  }
+
+  .lesson-row {
+    grid-template-columns: 56px minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .lesson-heading-row {
+    align-items: flex-start;
+  }
+
+  .lesson-actions button {
+    flex: 1 1 auto;
+  }
+
   .stats-grid {
     grid-template-columns: 1fr 1fr;
   }
