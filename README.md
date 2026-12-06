@@ -87,6 +87,23 @@ Os estados retornados são `open` (em aberto, inclusive no dia do vencimento), `
 (atrasada, a partir do dia seguinte na data local do servidor) e `paid` (paga).
 Não há geração recorrente, processamento de pagamentos nem envio de mensagens.
 
+## Agenda e presença — aulas avulsas
+
+Acesse `/painel/agenda` com uma conta autenticada para escolher o dia, agendar uma aula
+para um cadastro revisado (`reviewed` ou `done`) e registrar ou corrigir presença/falta.
+Os horários são listados em ordem crescente. Cada aula guarda a data, o horário e a
+marcação de presença; recorrência, reposições e notificações ficam fora desta etapa.
+
+- `GET /api/lessons/students/`: lista somente alunos revisados da conta autenticada.
+- `GET /api/lessons/?day=2026-12-10`: lista as aulas do dia, em ordem de horário.
+  Sem `day`, usa a data local do servidor.
+- `POST /api/lessons/`: recebe `registration` (ID), `lesson_date` (`AAAA-MM-DD`) e
+  `start_time` (`HH:MM`). O servidor valida novamente a titularidade e a revisão do aluno.
+- `PATCH /api/lessons/{id}/attendance/`: recebe `attendance_status` como `present` ou
+  `absent`; uma nova marcação substitui a anterior e permite corrigir presença/falta.
+
+Todas as rotas exigem sessão autenticada; alterações também exigem CSRF.
+
 ## Build e testes
 
 ```powershell

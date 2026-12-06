@@ -10,6 +10,7 @@ import {
 } from "react-router-dom";
 import type { FormEvent, ReactNode } from "react";
 import MonthlyFeesPage from "./MonthlyFeesPage";
+import AgendaPage from "./AgendaPage";
 import {
   ApiError,
   apiRequest,
@@ -106,6 +107,19 @@ export default function App() {
         }
       />
       <Route path="/convite/:token" element={<PublicFormPage />} />
+      <Route
+        path="/painel/agenda"
+        element={
+          <RequireAuth auth={auth} error={authError}>
+            <PanelLayout onLogout={handleLogout}>
+              <PageHeading eyebrow="Organização" title="Agenda e presença"
+                subtitle="Agende aulas avulsas e acompanhe a presença dos seus alunos." />
+              {authError && <Notice kind="error">{authError}</Notice>}
+              <AgendaPage />
+            </PanelLayout>
+          </RequireAuth>
+        }
+      />
       <Route
         path="/painel/mensalidades"
         element={
@@ -864,6 +878,7 @@ function PanelLayout({
         <Brand />
         <nav aria-label="Painel">
           <NavLink to="/painel" end>Alunos</NavLink>
+          <NavLink to="/painel/agenda">Agenda</NavLink>
           <NavLink to="/painel/mensalidades">Mensalidades</NavLink>
           <NavLink to="/painel/documentos">Documentos</NavLink>
         </nav>
