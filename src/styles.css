@@ -511,6 +511,276 @@ label {
   color: var(--muted);
 }
 
+.agenda-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.agenda-tab {
+  min-width: 112px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--green-dark);
+  transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+}
+
+.agenda-tab:hover {
+  border-color: #c7d6cc;
+  background: #eef4ec;
+  color: var(--green-dark);
+}
+
+.agenda-tab-active,
+.agenda-tab-active:hover {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+}
+
+.makeups-panel {
+  animation: agenda-view-enter 180ms ease-out both;
+}
+
+.makeups-heading {
+  align-items: flex-start;
+  margin-bottom: 8px;
+}
+
+.makeups-heading h2 {
+  font-size: 21px;
+  letter-spacing: -0.025em;
+}
+
+.makeups-heading p {
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+
+.makeups-count {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border-radius: 999px;
+  background: #eef4ec;
+  color: var(--green-dark);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.makeup-list {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.makeup-card {
+  min-width: 0;
+  padding: 17px 0;
+  border-top: 1px solid var(--line);
+  animation: agenda-view-enter 180ms ease-out both;
+}
+
+.makeup-card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.makeup-student {
+  min-width: 0;
+}
+
+.makeup-student h3 {
+  overflow-wrap: anywhere;
+  font-size: 17px;
+}
+
+.makeup-student p {
+  margin: 5px 0 0;
+  line-height: 1.5;
+}
+
+.makeup-status {
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.makeup-status-pending {
+  background: #fff3d1;
+  color: #654800;
+}
+
+.makeup-status-scheduled {
+  background: #eaf4e5;
+  color: #286047;
+}
+
+.makeup-status-completed {
+  background: #dff0e8;
+  color: #20553e;
+}
+
+.makeup-next-step {
+  display: grid;
+  gap: 4px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-left: 3px solid var(--green);
+  border-radius: 0 9px 9px 0;
+  background: #f3f7f0;
+}
+
+.makeup-next-step span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.makeup-next-step strong {
+  overflow-wrap: anywhere;
+  color: var(--green-dark);
+  line-height: 1.45;
+}
+
+.makeup-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.makeup-actions button {
+  min-height: 44px;
+}
+
+.danger-button {
+  border-color: var(--danger);
+  background: var(--danger);
+}
+
+.makeup-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(150px, 0.6fr);
+  align-items: end;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #f8faf6;
+  animation: agenda-view-enter 180ms ease-out both;
+}
+
+.makeup-form label {
+  display: grid;
+  gap: 6px;
+  color: var(--green-dark);
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.makeup-form input {
+  min-width: 0;
+}
+
+.makeup-form .makeup-actions {
+  grid-column: 1 / -1;
+  margin-top: 0;
+}
+
+.makeup-cancel-confirm {
+  margin-top: 14px;
+  padding: 13px;
+  border: 1px solid #e5c9a1;
+  border-radius: 10px;
+  background: #fff9ec;
+}
+
+.makeup-cancel-confirm p {
+  margin: 0;
+  line-height: 1.5;
+}
+
+.makeup-history {
+  margin-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.makeup-history summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--green-dark);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.makeup-history summary:focus-visible {
+  outline: 3px solid #84a89a;
+  outline-offset: 2px;
+}
+
+.makeup-history ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0 0 4px 18px;
+}
+
+.makeup-history li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+
+.makeup-history li strong {
+  color: var(--green-dark);
+}
+
+.makeups-empty {
+  line-height: 1.5;
+}
+
+@keyframes agenda-view-enter {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@media (max-width: 520px) {
+  .makeup-card-heading {
+    flex-wrap: wrap;
+  }
+
+  .makeup-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .makeup-form .makeup-actions {
+    grid-column: auto;
+  }
+
+  .makeup-actions button {
+    flex: 1 1 145px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .makeups-panel,
+  .makeup-card,
+  .makeup-form {
+    animation: none;
+  }
+
+  .agenda-tab,
+  .makeup-status {
+    transition: none;
+  }
+}
+
 .notice {
   padding: 12px 14px;
   border-radius: 9px;
