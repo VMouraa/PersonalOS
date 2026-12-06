@@ -67,9 +67,30 @@ Abra `http://127.0.0.1:5173`. O proxy do Vite encaminha `/api/` e `/accounts/` a
 6. Para validar o snapshot, edite o cadastro após emitir; o documento anterior continua com os dados e bytes originais. Para uma nova versão, conclua a revisão novamente.
 7. Abra de novo o link do aluno após enviar (ou depois do prazo): a tela informa que o convite foi usado ou expirou.
 
+## Mensalidades — controle manual
+
+Após atualizar o projeto, aplique as migrações existentes com `python manage.py migrate`.
+Acesse `/painel/mensalidades`, escolha o mês e um cadastro revisado (`reviewed` ou `done`).
+O registro copia o valor do convite e guarda o vencimento no mês escolhido; alterações
+posteriores no convite não mudam mensalidades anteriores. Só é permitido um registro
+por aluno e mês, com restrição também no banco. Registros financeiros impedem a exclusão
+do cadastro associado para preservar o histórico.
+
+- `GET /api/monthly-fees/?month=2026-12`: lista somente mensalidades da conta autenticada.
+  Sem `month`, usa o mês local atual; o formato aceito é `AAAA-MM`.
+- `POST /api/monthly-fees/`: recebe `registration` (ID) e `reference_month` (`AAAA-MM`).
+  Valor, vencimento e propriedade são definidos no servidor; duplicidade retorna 409.
+- `POST /api/monthly-fees/{id}/pay/`: registra a baixa com data/hora atual. Repetir a baixa
+  mantém o registro original. Mutações autenticadas exigem CSRF, como no restante do painel.
+
+Os estados retornados são `open` (em aberto, inclusive no dia do vencimento), `overdue`
+(atrasada, a partir do dia seguinte na data local do servidor) e `paid` (paga).
+Não há geração recorrente, processamento de pagamentos nem envio de mensagens.
+
 ## Build e testes
 
 ```powershell
+npm run test
 npm run build
 python manage.py test
 ```
