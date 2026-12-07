@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiRequest, errorMessage, type Registration, type ScheduledLesson } from "./api";
+import AttendanceActions from "./AttendanceActions";
 import ReplacementsPanel from "./ReplacementsPanel";
 
 type AttendanceStatus = ScheduledLesson["attendance_status"];
@@ -209,20 +210,12 @@ export default function AgendaPage() {
                       </span>
                     </div>
                     <div className="lesson-actions">
-                      {lesson.attendance_status === "scheduled" ? (
-                        <>
-                          <button type="button" disabled={busy !== null} aria-busy={busy === lesson.id}
-                            onClick={() => void updateAttendance(lesson, "present")}>Presente</button>
-                          <button type="button" className="secondary" disabled={busy !== null} aria-busy={busy === lesson.id}
-                            onClick={() => void updateAttendance(lesson, "absent")}>Falta</button>
-                        </>
-                      ) : lesson.attendance_status === "present" ? (
-                        <button type="button" className="secondary" disabled={busy !== null} aria-busy={busy === lesson.id}
-                          onClick={() => void updateAttendance(lesson, "absent")}>Marcar falta</button>
-                      ) : (
-                        <button type="button" disabled={busy !== null} aria-busy={busy === lesson.id}
-                          onClick={() => void updateAttendance(lesson, "present")}>Marcar presente</button>
-                      )}
+                      <AttendanceActions
+                        status={lesson.attendance_status}
+                        disabled={busy !== null}
+                        busy={busy === lesson.id}
+                        onUpdate={(status) => void updateAttendance(lesson, status)}
+                      />
                     </div>
                   </div>
                 </article>

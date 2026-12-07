@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiRequest, errorMessage, type MonthlyFee, type Registration } from "./api";
+import SectionSkeleton from "./SectionSkeleton";
 
 function currentMonth() {
   const now = new Date();
@@ -155,7 +156,7 @@ export function MonthlyFeesList({ fees, loading, error, busy, onPay }: {
   busy: number | "creating" | null;
   onPay: (id: number) => void;
 }) {
-  if (loading) return <p className="muted" role="status">Carregando…</p>;
+  if (loading) return <SectionSkeleton label="Carregando mensalidades" count={4} />;
   if (error) return <p className="notice notice-error" role="alert">{error}</p>;
   if (fees.length === 0) return <p className="empty-state" role="status">Nenhuma mensalidade registrada neste mês.</p>;
   const labels = { open: "Em aberto", overdue: "Atrasada", paid: "Paga" };

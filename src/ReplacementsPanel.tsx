@@ -134,8 +134,7 @@ export default function ReplacementsPanel({
     <section className="panel-card makeups-panel" aria-labelledby="makeups-title">
       <div className="section-heading makeups-heading">
         <div>
-          <h2 id="makeups-title">Reposições</h2>
-          <p className="muted">Acompanhe as faltas e defina a próxima ação para cada aluno.</p>
+          <h2 id="makeups-title">Faltas e reposições</h2>
         </div>
         <span className="makeups-count">{cases.length} {cases.length === 1 ? "falta" : "faltas"}</span>
       </div>

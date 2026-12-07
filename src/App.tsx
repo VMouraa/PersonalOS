@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Link,
   NavLink,
@@ -11,6 +11,9 @@ import {
 import type { FormEvent, ReactNode } from "react";
 import MonthlyFeesPage from "./MonthlyFeesPage";
 import AgendaPage from "./AgendaPage";
+import AttendanceActions from "./AttendanceActions";
+import Icon, { type IconName } from "./Icons";
+import SectionSkeleton from "./SectionSkeleton";
 import {
   ApiError,
   apiRequest,
@@ -20,9 +23,11 @@ import {
   logout as logoutUser,
   type Invitation,
   type ContractDocument,
+  type MakeupCase,
   type PublicInvitation,
   type Registration,
   type RegistrationInput,
+  type ScheduledLesson,
 } from "./api";
 
 type AuthState = "loading" | "authenticated" | "anonymous";
@@ -35,13 +40,11 @@ export default function App() {
   useEffect(() => {
     let active = true;
     if (location.pathname.startsWith("/convite/")) {
-      setAuth("anonymous");
       return () => {
         active = false;
       };
     }
 
-    setAuth("loading");
     void (async () => {
       try {
         await initializeCsrf();
@@ -98,64 +101,14 @@ export default function App() {
           )
         }
       />
-      <Route
-        path="/painel/documentos"
-        element={
-          <RequireAuth auth={auth} error={authError}>
-            <DocumentsPage onLogout={handleLogout} error={authError} />
-          </RequireAuth>
-        }
-      />
       <Route path="/convite/:token" element={<PublicFormPage />} />
-      <Route
-        path="/painel/alunos"
-        element={
-          <RequireAuth auth={auth} error={authError}>
-            <StudentsPage onLogout={handleLogout} error={authError} />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/painel/agenda"
-        element={
-          <RequireAuth auth={auth} error={authError}>
-            <PanelLayout onLogout={handleLogout}>
-              <PageHeading className="agenda-screen-heading" eyebrow="Organização" title="Agenda" />
-              {authError && <Notice kind="error">{authError}</Notice>}
-              <AgendaPage />
-            </PanelLayout>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/painel/mensalidades"
-        element={
-          <RequireAuth auth={auth} error={authError}>
-            <PanelLayout onLogout={handleLogout}>
-              <PageHeading eyebrow="Controle manual" title="Mensalidades"
-                subtitle="Registre as mensalidades e acompanhe os pagamentos de cada mês." />
-              {authError && <Notice kind="error">{authError}</Notice>}
-              <MonthlyFeesPage />
-            </PanelLayout>
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/painel"
-        element={
-          <RequireAuth auth={auth} error={authError}>
-            <Dashboard onLogout={handleLogout} error={authError} />
-          </RequireAuth>
-        }
-      />
-      <Route
-        path="/painel/:id"
-        element={
-          <RequireAuth auth={auth} error={authError}>
-            <ReviewPage onLogout={handleLogout} error={authError} />
-          </RequireAuth>
-        }
-      />
+      <Route path="/painel/*" element={
+        <RequireAuth auth={auth} error={authError}>
+          <PanelLayout onLogout={handleLogout}>
+            <PanelRoutes error={authError} />
+          </PanelLayout>
+        </RequireAuth>
+      } />
       <Route path="/" element={<Navigate to="/painel" replace />} />
       <Route path="*" element={<Navigate to="/painel" replace />} />
     </Routes>
@@ -176,6 +129,28 @@ function RequireAuth({
     return <LoginRedirectMessage error={error} />;
   }
   return <>{children}</>;
+}
+
+function PanelRoutes({ error }: { error: string }) {
+  return (
+    <Routes>
+      <Route index element={<Dashboard error={error} />} />
+      <Route path="alunos" element={<StudentsPage error={error} />} />
+      <Route path="agenda" element={<>
+        <PageHeading className="agenda-screen-heading" eyebrow="Organização" title="Agenda" />
+        {error && <Notice kind="error">{error}</Notice>}
+        <AgendaPage />
+      </>} />
+      <Route path="mensalidades" element={<>
+        <PageHeading eyebrow="Controle manual" title="Mensalidades" subtitle="Registre as mensalidades e acompanhe os pagamentos de cada mês." />
+        {error && <Notice kind="error">{error}</Notice>}
+        <MonthlyFeesPage />
+      </>} />
+      <Route path="documentos" element={<DocumentsPage error={error} />} />
+      <Route path=":id" element={<ReviewPage error={error} />} />
+      <Route path="*" element={<Navigate to="/painel" replace />} />
+    </Routes>
+  );
 }
 
 function LoginRedirectMessage({ error }: { error: string }) {
@@ -263,17 +238,16 @@ function LoginPage({
   );
 }
 
-function Dashboard({
-  onLogout,
-  error: authError,
-}: {
-  onLogout: () => void;
-  error: string;
-}) {
+function Dashboard({ error: authError }: { error: string }) {
   const location = useLocation();
   const [registrations, setRegistrations] = useState<Registration[]>([]);
+  const [lessons, setLessons] = useState<ScheduledLesson[]>([]);
+  const [makeupCases, setMakeupCases] = useState<MakeupCase[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [attendanceError, setAttendanceError] = useState("");
+  const [attendanceBusy, setAttendanceBusy] = useState<number | null>(null);
+  const [attendanceNotice, setAttendanceNotice] = useState<{ lessonId: number; message: string; status: "present" | "absent" } | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [createdInvite, setCreatedInvite] = useState<Invitation | null>(null);
   const [copied, setCopied] = useState(false);
@@ -282,7 +256,15 @@ function Dashboard({
     setLoading(true);
     setError("");
     try {
-      setRegistrations(await apiRequest<Registration[]>("/api/registrations/"));
+      const day = localDateValue();
+      const [nextRegistrations, nextLessons, nextMakeups] = await Promise.all([
+        apiRequest<Registration[]>("/api/registrations/"),
+        apiRequest<ScheduledLesson[]>(`/api/lessons/?day=${encodeURIComponent(day)}`),
+        apiRequest<MakeupCase[]>("/api/makeups/"),
+      ]);
+      setRegistrations(nextRegistrations);
+      setLessons(nextLessons.sort((left, right) => left.start_time.localeCompare(right.start_time) || left.id - right.id));
+      setMakeupCases(nextMakeups);
     } catch (requestError) {
       setError(errorMessage(requestError));
     } finally {
@@ -290,15 +272,30 @@ function Dashboard({
     }
   }
 
-  useEffect(() => {
-    void refresh();
-  }, []);
+  useEffect(() => { void refresh(); }, []);
 
-  async function createInvitation(values: {
-    plan: string;
-    monthly_fee: string;
-    due_day: number;
-  }) {
+  async function updateAttendance(lesson: ScheduledLesson, status: "present" | "absent") {
+    if (attendanceBusy !== null) return;
+    setAttendanceBusy(lesson.id);
+    setAttendanceError("");
+    setAttendanceNotice(null);
+    try {
+      const updated = await apiRequest<ScheduledLesson>(`/api/lessons/${lesson.id}/attendance/`, {
+        method: "PATCH",
+        body: JSON.stringify({ attendance_status: status }),
+      });
+      setLessons((current) => current.map((item) => item.id === lesson.id ? updated : item));
+      setAttendanceNotice({ lessonId: lesson.id, status, message: status === "present" ? "Presença registrada." : "Falta registrada." });
+      void apiRequest<MakeupCase[]>("/api/makeups/").then(setMakeupCases).catch(() => undefined);
+    } catch (requestError) {
+      setAttendanceError(errorMessage(requestError));
+    } finally {
+      setAttendanceBusy(null);
+    }
+  }
+
+  async function createInvitation(values: { plan: string; monthly_fee: string; due_day: number }) {
+    setError("");
     const invitation = await apiRequest<Invitation>("/api/invitations/", {
       method: "POST",
       body: JSON.stringify(values),
@@ -306,10 +303,7 @@ function Dashboard({
     const apiUrl = new URL(invitation.url, window.location.origin);
     const token = apiUrl.pathname.match(/\/api\/public\/invitations\/([^/]+)\/?$/)?.[1];
     if (!token) throw new Error("A resposta do servidor não continha um link de convite válido.");
-    setCreatedInvite({
-      ...invitation,
-      url: new URL(`/convite/${token}`, window.location.origin).toString(),
-    });
+    setCreatedInvite({ ...invitation, url: new URL(`/convite/${token}`, window.location.origin).toString() });
     setCopied(false);
     setShowForm(false);
   }
@@ -324,104 +318,87 @@ function Dashboard({
     }
   }
 
+  const day = localDateValue();
+  const now = localTimeValue();
+  const upcoming = lessons.find((lesson) => lesson.attendance_status === "scheduled" && lesson.start_time.slice(0, 5) >= now);
+  const pendingReviews = registrations.filter((item) => item.status === "review");
+  const pendingMakeups = makeupCases.filter((item) => item.status === "pending");
+
   return (
-    <PanelLayout onLogout={onLogout}>
-      <PageHeading
-        eyebrow="Painel da personal"
-        title="Alunos e convites"
-        subtitle="Acompanhe os novos cadastros e revise os dados antes de seguir para a próxima etapa."
-      />
-      {typeof location.state?.notice === "string" && (
-        <Notice kind="success">{location.state.notice}</Notice>
-      )}
+    <div className="today-page">
+      <header className="today-header">
+        <div><h1>Hoje</h1><p>{formatLongDay(day)}</p></div>
+        <button type="button" className="today-invite-trigger" aria-expanded={showForm} onClick={() => setShowForm((value) => !value)}>
+          {!showForm && <Icon name="add" size={17} />}
+          {showForm ? "Fechar convite" : "Novo convite"}
+        </button>
+      </header>
+      {typeof location.state?.notice === "string" && <Notice kind="success">{location.state.notice}</Notice>}
       {authError && <Notice kind="error">{authError}</Notice>}
       {error && <Notice kind="error">{error}</Notice>}
-      <div className="stats-grid">
-        <StatCard label="Aguardando revisão" value={registrations.filter((item) => item.status === "review").length} />
-        <StatCard label="Revisados" value={registrations.filter((item) => item.status === "reviewed" || item.status === "done").length} />
-        <StatCard label="Cadastros recebidos" value={registrations.length} />
-      </div>
-      <section className="panel-card">
-        <div className="section-heading">
-          <div>
-            <h2>Convite para novo aluno</h2>
-            <p className="muted">Defina o plano, a mensalidade e o vencimento combinado.</p>
-          </div>
-          <button type="button" onClick={() => setShowForm((value) => !value)}>
-            {showForm ? "Fechar" : "Criar convite"}
-          </button>
-        </div>
-        {showForm && (
-          <InvitationForm
-            onCreate={createInvitation}
-            onCancel={() => setShowForm(false)}
-          />
-        )}
-        {createdInvite && (
-          <div className="invite-result" role="status">
-            <h3>Convite criado</h3>
-            <p>
-              {createdInvite.plan} · {formatMoney(createdInvite.monthly_fee)} · vence dia{" "}
-              {createdInvite.due_day}
-            </p>
-            <p className="muted">
-              Expira em {formatDate(createdInvite.expires_at)}. O link contém apenas um token aleatório.
-            </p>
-            <div className="copy-row">
-              <input aria-label="Link público do convite" readOnly value={createdInvite.url} />
-              <button type="button" className="secondary" onClick={copyInvitation}>
-                {copied ? "Copiado" : "Copiar link"}
-              </button>
+      {showForm && <section className="panel-card today-invitation-panel" aria-labelledby="today-invitation-title">
+        <div className="today-section-heading"><div><p className="today-section-kicker">Comece por aqui</p><h2 id="today-invitation-title">Convite para novo aluno</h2></div></div>
+        <InvitationForm onCreate={createInvitation} onCancel={() => setShowForm(false)} />
+      </section>}
+      {createdInvite && <div className="invite-result today-invite-result" role="status">
+        <h3>Convite criado</h3>
+        <p>{createdInvite.plan} ? {formatMoney(createdInvite.monthly_fee)} ? vence dia {createdInvite.due_day}</p>
+        <p className="muted">Expira em {formatDate(createdInvite.expires_at)}. O link contém apenas um token aleatório.</p>
+        <div className="copy-row"><input aria-label="Link público do convite" readOnly value={createdInvite.url} />
+          <button type="button" className="secondary" onClick={copyInvitation}>{copied ? "Copiado" : "Copiar link"}</button></div>
+      </div>}
+      <div className="today-dashboard-grid">
+        <div className="today-primary-column">
+          <section className="today-next-class" aria-labelledby="today-next-title">
+            <div className="today-next-heading"><div><p>Próxima aula</p>
+              <h2 id="today-next-title">{loading ? <span className="skeleton-line skeleton-next-name" aria-label="Carregando próxima aula" /> : upcoming?.student_name ?? "Sem próxima aula hoje"}</h2></div>
+              {upcoming && <time className="today-next-time" dateTime={`${upcoming.lesson_date}T${upcoming.start_time}`}>{formatTime(upcoming.start_time)}</time>}
             </div>
-          </div>
-        )}
-      </section>
-      <section className="panel-card">
-        <div className="section-heading">
-          <div>
-            <h2>Cadastros</h2>
-            <p className="muted">Somente cadastros associados à sua conta.</p>
-          </div>
-          <button type="button" className="secondary" onClick={() => void refresh()}>
-            Atualizar
-          </button>
-        </div>
-        {loading ? (
-          <LoadingState />
-        ) : registrations.length === 0 ? (
-          <p className="empty-state">Nenhum cadastro recebido. Crie um convite para começar.</p>
-        ) : (
-          <div className="registration-list">
-            {registrations.map((registration) => (
-              <article className="registration-row" key={registration.id}>
-                <div>
-                  <strong>{registration.name}</strong>
-                  <p className="muted">
-                    {statusLabel(registration.status)} · {registration.plan} ·{" "}
-                    {formatMoney(registration.monthly_fee)}
-                  </p>
+            <div className="today-next-footer"><span>{upcoming ? "Aula avulsa" : "Os próximos horários aparecem aqui."}</span><Link to="/painel/agenda">Abrir Agenda</Link></div>
+          </section>
+          <section className="panel-card today-lessons-panel" aria-labelledby="today-lessons-title">
+            <div className="today-section-heading"><div><p className="today-section-kicker">Sua agenda</p><h2 id="today-lessons-title">Atendimentos de hoje</h2></div>
+              <span className="today-list-count">{loading ? "?" : `${lessons.length} ${lessons.length === 1 ? "aula" : "aulas"}`}</span></div>
+            {attendanceError && <Notice kind="error">{attendanceError}</Notice>}
+            {loading ? <SectionSkeleton label="Carregando atendimentos" count={3} /> : error ? null : lessons.length === 0 ?
+              <p className="empty-state" role="status">Nenhum atendimento agendado para hoje.</p> :
+              <div className="today-lesson-list" aria-busy={attendanceBusy !== null}>{lessons.map((lesson) => <article className="today-lesson-row" key={lesson.id}>
+                <time className="today-lesson-time" dateTime={`${lesson.lesson_date}T${lesson.start_time}`}>{formatTime(lesson.start_time)}</time>
+                <div className="today-lesson-details">
+                  {attendanceNotice?.lessonId === lesson.id && <p className="today-feedback" role="status" aria-live="polite"><Icon name={attendanceNotice.status} size={17} />{attendanceNotice.message}</p>}
+                  <div className="today-lesson-heading"><h3>{lesson.student_name}</h3>
+                    <span className={`lesson-status lesson-status-${lesson.attendance_status}`} role="status">{lesson.attendance_status === "scheduled" ? "Agendada" : lesson.attendance_status === "present" ? "Presente" : "Falta"}</span></div>
+                  <div className="today-lesson-actions"><AttendanceActions status={lesson.attendance_status} disabled={attendanceBusy !== null}
+                    busy={attendanceBusy === lesson.id} onUpdate={(status) => void updateAttendance(lesson, status)} /></div>
                 </div>
-                <Link className="button secondary" to={`/painel/${registration.id}`}>
-                  {registration.status === "reviewed"
-                    ? "Gerar contrato"
-                    : registration.status === "done"
-                      ? "Ver contrato"
-                      : "Revisar cadastro"}
-                </Link>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-    </PanelLayout>
+              </article>)}</div>}
+          </section>
+        </div>
+        <aside className="today-summary-column" aria-label="Resumo de hoje">
+          <section className="today-metrics" aria-label="Indicadores">
+            <article className="today-metric-card"><span className="today-metric-label"><Icon name="reviews" size={19} /><span>Revisões pendentes</span></span>
+              <strong>{loading ? <span className="skeleton-line skeleton-metric-value" aria-label="Carregando indicador" /> : pendingReviews.length}</strong><Link to="/painel/alunos">Ver cadastros</Link></article>
+            <article className="today-metric-card today-metric-accent"><span className="today-metric-label"><Icon name="makeups" size={19} /><span>Reposições pendentes</span></span>
+              <strong>{loading ? <span className="skeleton-line skeleton-metric-value" aria-label="Carregando indicador" /> : pendingMakeups.length}</strong><Link to="/painel/agenda">Abrir Agenda</Link></article>
+          </section>
+          <section className="panel-card today-reviews-panel" aria-labelledby="today-reviews-title">
+            <div className="today-section-heading"><div><p className="today-section-kicker">Cadastros</p><h2 id="today-reviews-title">Aguardando revisão</h2></div><Link to="/painel/alunos">Ver todos</Link></div>
+            {loading ? <SectionSkeleton label="Carregando cadastros para revisão" count={2} /> : error ? null : pendingReviews.length === 0 ?
+              <p className="empty-state" role="status">Nenhum cadastro precisa de revisão agora.</p> :
+              <div className="today-review-list">{pendingReviews.map((registration) => <article className="today-review-row" key={registration.id}>
+                <div><strong>{registration.name}</strong><p>{registration.plan} ? {formatMoney(registration.monthly_fee)}</p></div>
+                <Link className="today-review-action" to={`/painel/${registration.id}`}><Icon name="reviews" size={17} />Revisar</Link>
+              </article>)}</div>}
+          </section>
+        </aside>
+      </div>
+    </div>
   );
 }
 
 function StudentsPage({
-  onLogout,
   error: authError,
 }: {
-  onLogout: () => void;
   error: string;
 }) {
   const [registrations, setRegistrations] = useState<Registration[]>([]);
@@ -448,7 +425,7 @@ function StudentsPage({
   }, [refreshKey]);
 
   return (
-    <PanelLayout onLogout={onLogout}>
+    <>
       <PageHeading
         eyebrow="Painel da personal"
         title="Alunos"
@@ -463,7 +440,7 @@ function StudentsPage({
         onSearchChange={setSearch}
         onRefresh={() => setRefreshKey((current) => current + 1)}
       />
-    </PanelLayout>
+    </>
   );
 }
 
@@ -505,7 +482,7 @@ export function StudentsPanel({
           onChange={(event) => onSearchChange(event.target.value)} />
       </label>
       {loading ? (
-        <LoadingState />
+        <SectionSkeleton label="Carregando alunos revisados" count={4} />
       ) : error ? (
         <Notice kind="error">{error}</Notice>
       ) : students.length === 0 ? (
@@ -749,10 +726,8 @@ function PublicFormPage() {
 }
 
 function ReviewPage({
-  onLogout,
   error: authError,
 }: {
-  onLogout: () => void;
   error: string;
 }) {
   const { id } = useParams();
@@ -822,7 +797,7 @@ function ReviewPage({
   }
 
   return (
-    <PanelLayout onLogout={onLogout}>
+    <>
       {authError && <Notice kind="error">{authError}</Notice>}
       <Link to="/painel" className="back-link">← Voltar aos cadastros</Link>
       <PageHeading
@@ -831,7 +806,7 @@ function ReviewPage({
         subtitle="Confira os dados recebidos. Ao concluir a revisão, você poderá emitir o PDF demonstrativo."
       />
       {loading ? (
-        <LoadingState />
+        <SectionSkeleton variant="form" count={5} label="Carregando cadastro para revisão" />
       ) : error && !values ? (
         <Notice kind="error">{error}</Notice>
       ) : registration && values ? (
@@ -918,15 +893,13 @@ function ReviewPage({
           )}
         </section>
       ) : null}
-    </PanelLayout>
+    </>
   );
 }
 
 function DocumentsPage({
-  onLogout,
   error: authError,
 }: {
-  onLogout: () => void;
   error: string;
 }) {
   const [documents, setDocuments] = useState<ContractDocument[]>([]);
@@ -951,7 +924,7 @@ function DocumentsPage({
   }, []);
 
   return (
-    <PanelLayout onLogout={onLogout}>
+    <>
       <PageHeading
         eyebrow="Documentos"
         title="Contratos emitidos"
@@ -961,15 +934,16 @@ function DocumentsPage({
       {error && <Notice kind="error">{error}</Notice>}
       <section className="panel-card">
         {loading ? (
-          <LoadingState />
+          <SectionSkeleton label="Carregando documentos" count={3} />
         ) : documents.length === 0 ? (
           <p className="empty-state">Nenhum contrato emitido ainda.</p>
         ) : (
           <div className="registration-list">
             {documents.map((document) => (
               <article className="registration-row" key={document.id}>
-                <div>
-                  <strong>{document.snapshot.student_name}</strong>
+                <div className="document-student">
+                  <Icon name="documents" size={20} />
+                  <div><strong>{document.snapshot.student_name}</strong>
                   <p className="muted">
                     {document.snapshot.plan} · {formatMoney(document.snapshot.monthly_fee)} ·{" "}
                     Emitido em {formatDate(document.created_at)}
@@ -977,44 +951,126 @@ function DocumentsPage({
                   <p className="muted">
                     Vencimento dia {document.snapshot.due_day} · {document.snapshot.professional_name}
                   </p>
+                  </div>
                 </div>
                 <a className="button secondary" href={document.download_url}>
-                  Baixar PDF
+                  <Icon name="documents" size={17} />Baixar PDF
                 </a>
               </article>
             ))}
           </div>
         )}
       </section>
-    </PanelLayout>
+    </>
   );
 }
 
-function PanelLayout({
-  onLogout,
-  children,
-}: {
-  onLogout: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <div className="app-shell">
-      <aside className="sidebar">
-        <Brand />
-        <nav aria-label="Painel">
-          <NavLink to="/painel" end>Painel</NavLink>
-          <NavLink to="/painel/alunos">Alunos</NavLink>
-          <NavLink to="/painel/agenda">Agenda</NavLink>
-          <NavLink to="/painel/mensalidades">Mensalidades</NavLink>
-          <NavLink to="/painel/documentos">Documentos</NavLink>
-        </nav>
-        <button className="logout-button" type="button" onClick={onLogout}>
-          Sair
-        </button>
-      </aside>
-      <main className="main-content">{children}</main>
+type Appearance = "light" | "dark" | "system";
+
+const appearanceOptions: { value: Appearance; label: string; icon: IconName }[] = [
+  { value: "light", label: "Claro", icon: "sun" },
+  { value: "dark", label: "Escuro", icon: "moon" },
+  { value: "system", label: "Seguir o sistema", icon: "monitor" },
+];
+
+function readAppearance(): Appearance {
+  try {
+    const saved = window.localStorage.getItem("personalos-appearance");
+    if (saved === "light" || saved === "dark" || saved === "system") return saved;
+  } catch { /* device storage can be disabled */ }
+  return "system";
+}
+
+function AppearancePicker({ value, onChange }: { value: Appearance; onChange: (value: Appearance) => void }) {
+  return <fieldset className="appearance-picker">
+    <legend>Aparência</legend>
+    <div className="appearance-options" role="group" aria-label="Preferência de aparência">
+      {appearanceOptions.map((option) => {
+        const selected = value === option.value;
+        return <button key={option.value} type="button" className={selected ? "appearance-option-selected" : ""}
+          aria-pressed={selected} onClick={() => onChange(option.value)}>
+          <Icon name={option.icon} size={18} /><span>{option.label}</span>
+          {selected && <span className="appearance-selected-mark" aria-hidden="true">✓</span>}
+        </button>;
+      })}
     </div>
-  );
+  </fieldset>;
+}
+
+function PanelNavLink({ to, end, icon, children }: { to: string; end?: boolean; icon: IconName; children: ReactNode }) {
+  return <NavLink to={to} end={end}><Icon name={icon} size={19} /><span>{children}</span></NavLink>;
+}
+
+function PanelLayout({ onLogout, children }: { onLogout: () => void; children: ReactNode }) {
+  const location = useLocation();
+  const [appearance, setAppearance] = useState<Appearance>(readAppearance);
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const [moreOpen, setMoreOpen] = useState(false);
+  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const moreDocumentRef = useRef<HTMLAnchorElement>(null);
+  const theme = appearance === "system" ? (systemDark ? "dark" : "light") : appearance;
+
+  useEffect(() => {
+    try { window.localStorage.setItem("personalos-appearance", appearance); } catch { /* session preference remains active */ }
+  }, [appearance]);
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = (event: MediaQueryListEvent) => setSystemDark(event.matches);
+    setSystemDark(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  useEffect(() => setMoreOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setMoreOpen(false);
+        moreButtonRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [moreOpen]);
+  useEffect(() => { if (moreOpen) moreDocumentRef.current?.focus(); }, [moreOpen]);
+
+  return <div className="app-shell" data-theme={theme}>
+    <aside className="sidebar">
+      <Brand />
+      <nav className="desktop-nav" aria-label="Navegação principal">
+        <PanelNavLink to="/painel" end icon="today">Hoje</PanelNavLink>
+        <PanelNavLink to="/painel/alunos" icon="students">Alunos</PanelNavLink>
+        <PanelNavLink to="/painel/agenda" icon="agenda">Agenda</PanelNavLink>
+        <PanelNavLink to="/painel/mensalidades" icon="finance">Financeiro</PanelNavLink>
+        <PanelNavLink to="/painel/documentos" icon="documents">Documentos</PanelNavLink>
+      </nav>
+      <div className="sidebar-footer">
+        <AppearancePicker value={appearance} onChange={setAppearance} />
+        <button className="logout-button" type="button" onClick={onLogout}><Icon name="logout" />Sair</button>
+      </div>
+    </aside>
+    <main className="main-content"><div className="route-content" key={location.pathname}>{children}</div></main>
+    <nav className="mobile-nav" aria-label="Navegação principal">
+      <PanelNavLink to="/painel" end icon="today">Hoje</PanelNavLink>
+      <PanelNavLink to="/painel/alunos" icon="students">Alunos</PanelNavLink>
+      <PanelNavLink to="/painel/agenda" icon="agenda">Agenda</PanelNavLink>
+      <PanelNavLink to="/painel/mensalidades" icon="finance">Financeiro</PanelNavLink>
+      <button ref={moreButtonRef} type="button" aria-expanded={moreOpen} aria-controls="mobile-more-panel" onClick={() => setMoreOpen((open) => !open)}>
+        <Icon name="more" size={19} /><span>Mais</span>
+      </button>
+    </nav>
+    {moreOpen && <div className="more-layer">
+      <button type="button" tabIndex={-1} className="more-backdrop" aria-label="Fechar menu Mais" onClick={() => setMoreOpen(false)} />
+      <section id="mobile-more-panel" className="more-panel" aria-labelledby="more-panel-title">
+        <div className="more-panel-heading"><h2 id="more-panel-title">Mais</h2>
+          <button type="button" className="secondary more-close" onClick={() => { setMoreOpen(false); moreButtonRef.current?.focus(); }}><Icon name="close" size={17} />Fechar</button>
+        </div>
+        <NavLink ref={moreDocumentRef} className="more-document-link" to="/painel/documentos" onClick={() => setMoreOpen(false)}><Icon name="documents" />Documentos</NavLink>
+        <AppearancePicker value={appearance} onChange={setAppearance} />
+        <button className="more-logout" type="button" onClick={onLogout}><Icon name="logout" />Sair</button>
+      </section>
+    </div>}
+  </div>;
 }
 
 function Brand() {
@@ -1045,15 +1101,6 @@ function PageHeading({
   );
 }
 
-function StatCard({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="stat-card">
-      <span>{label}</span>
-      <strong>{value}</strong>
-    </div>
-  );
-}
-
 function Notice({
   kind,
   children,
@@ -1070,6 +1117,23 @@ function Notice({
 
 function LoadingState() {
   return <p className="muted" role="status">Carregando…</p>;
+}
+
+function localDateValue(date = new Date()) {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function localTimeValue(date = new Date()) {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
+
+function formatLongDay(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long", year: "numeric" })
+    .format(new Date(`${value}T12:00:00`));
+}
+
+function formatTime(value: string) {
+  return value.slice(0, 5);
 }
 
 function formatMoney(value: string) {
