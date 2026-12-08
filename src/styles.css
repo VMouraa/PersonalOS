@@ -1055,6 +1055,93 @@ label {
   color: var(--danger);
 }
 
+.lesson-status-notice {
+  background: #edf4dc;
+  color: #4b5d20;
+}
+
+.lesson-status-cancelled_by_owner {
+  background: #e9eef4;
+  color: #344c65;
+}
+
+.lesson-status-legacy_absence {
+  background: #f0ede6;
+  color: #625c4e;
+}
+
+.attendance-result-menu {
+  position: relative;
+  width: 100%;
+}
+
+.attendance-result-menu > summary {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 9px 13px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: #f2f6ef;
+  color: var(--green-dark);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.attendance-result-menu > summary:focus-visible,
+.attendance-result-menu button:focus-visible {
+  outline: 3px solid #84a89a;
+  outline-offset: 2px;
+}
+
+.attendance-result-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.attendance-result-options button {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  gap: 7px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: white;
+  color: var(--green-dark);
+  font-weight: 650;
+}
+
+.attendance-generate-makeup {
+  min-height: 44px;
+  margin-top: 8px;
+  padding: 9px 13px;
+  border: 1px solid #9aac62;
+  border-radius: 9px;
+  background: #f1f6d9;
+  color: #40521c;
+  font-weight: 700;
+}
+
+.attendance-result-options .attendance-result-present {
+  border-color: var(--green);
+  background: var(--green);
+  color: white;
+}
+
+.attendance-result-options .attendance-result-cancelled {
+  border-color: #cad3de;
+  background: #f0f3f7;
+  color: #344c65;
+}
+
+.attendance-result-selected {
+  box-shadow: inset 0 0 0 2px currentColor;
+}
+
 .lesson-actions {
   display: flex;
   flex-wrap: wrap;
@@ -1064,6 +1151,14 @@ label {
 
 .lesson-actions button {
   min-height: 44px;
+}
+
+.lesson-actions .attendance-result-menu {
+  flex: 1 1 100%;
+}
+
+.lesson-actions .attendance-result-options button {
+  flex: 1 1 180px;
 }
 
 .agenda-create-panel h2 {
@@ -1204,6 +1299,11 @@ label {
   color: #20553e;
 }
 
+.makeup-status-cancelled {
+  background: #eceff3;
+  color: #465465;
+}
+
 .makeup-next-step {
   display: grid;
   gap: 4px;
@@ -1326,6 +1426,16 @@ label {
 }
 
 .makeups-empty {
+  line-height: 1.5;
+}
+
+.makeup-eligibility-notice {
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-left: 3px solid #8a9f59;
+  border-radius: 0 8px 8px 0;
+  background: #f3f6e9;
+  color: #46552a;
   line-height: 1.5;
 }
 
@@ -1664,7 +1774,8 @@ label {
 }
 
 .app-shell[data-theme="dark"] .secondary,
-.app-shell[data-theme="dark"] .agenda-tabs {
+.app-shell[data-theme="dark"] .agenda-tabs,
+.app-shell[data-theme="dark"] .attendance-result-menu > summary {
   border-color: #52675b;
   background: #1c2922;
   color: var(--text-primary);
@@ -1680,10 +1791,38 @@ label {
 .app-shell[data-theme="dark"] .invite-result,
 .app-shell[data-theme="dark"] .makeup-form,
 .app-shell[data-theme="dark"] .makeup-next-step,
-.app-shell[data-theme="dark"] .makeup-cancel-confirm {
+.app-shell[data-theme="dark"] .makeup-cancel-confirm,
+.app-shell[data-theme="dark"] .attendance-result-options button {
   border-color: var(--line);
   background: #26372d;
   color: var(--text-primary);
+}
+
+.app-shell[data-theme="dark"] .attendance-result-options .attendance-result-present {
+  border-color: #2d725b;
+  background: #2d725b;
+  color: white;
+}
+
+.app-shell[data-theme="dark"] .attendance-generate-makeup {
+  border-color: #778a45;
+  background: #38432b;
+  color: #e2ecbe;
+}
+
+.app-shell[data-theme="dark"] .attendance-result-options .attendance-result-cancelled,
+.app-shell[data-theme="dark"] .lesson-status-cancelled_by_owner,
+.app-shell[data-theme="dark"] .lesson-status-legacy_absence,
+.app-shell[data-theme="dark"] .lesson-status-notice {
+  border-color: #52675b;
+  background: #34443a;
+  color: #d2e1d7;
+}
+
+.app-shell[data-theme="dark"] .makeup-eligibility-notice {
+  border-color: #788b53;
+  background: #313a29;
+  color: #dce7c6;
 }
 
 .app-shell[data-theme="dark"] .fee-status-open {
@@ -1699,6 +1838,11 @@ label {
 .app-shell[data-theme="dark"] .fee-status-paid {
   background: #254537;
   color: #b8e0c9;
+}
+
+.app-shell[data-theme="dark"] .makeup-status-cancelled {
+  background: #34404b;
+  color: #d0d9e2;
 }
 
 .app-shell[data-theme="dark"] .notice-success,

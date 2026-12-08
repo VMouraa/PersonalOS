@@ -49,7 +49,7 @@ class MakeupApiTests(TestCase):
             registration=student or self.student,
             lesson_date=lesson_date,
             start_time=start_time,
-            attendance_status=ScheduledLesson.AttendanceStatus.ABSENT,
+            attendance_status=ScheduledLesson.AttendanceStatus.LEGACY_ABSENCE,
         )
         MakeupCase.objects.create(original_lesson=lesson)
         return lesson
@@ -168,17 +168,31 @@ class MakeupApiTests(TestCase):
         self.assertEqual(self.case(original)["status"], MakeupCase.Status.COMPLETED)
         self.assertEqual(self.schedule(original, "2026-12-12", "12:00").status_code, 409)
 
-    def test_correcting_original_presence_cancels_active_makeup_and_avoids_duplicate(self):
+    def test_correcting_original_presence_requires_confirmation_then_cancels_active_makeup(self):
         original = self.create_absence()
         scheduled = self.schedule(original)
         active = scheduled.data["replacement"]
+        payload = {"attendance_status": "present"}
         response = self.client.patch(
             f"/api/lessons/{original.pk}/attendance/",
-            {"attendance_status": "present"},
+            payload,
             format="json",
         )
+        self.assertEqual(response.status_code, 409)
+        self.assertEqual(response.data["code"], "active_replacement_confirmation_required")
+        self.assertEqual(response.data["affected_appointment"]["lesson_date"], "2026-12-11")
+        self.assertEqual(
+            MakeupAppointment.objects.get(pk=active["id"]).status,
+            MakeupAppointment.Status.SCHEDULED,
+        )
+        payload["confirm_cancel_replacement"] = True
+        response = self.client.patch(
+            f"/api/lessons/{original.pk}/attendance/", payload, format="json",
+        )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(self.client.get("/api/makeups/").data, [])
+        case = self.client.get("/api/makeups/").data[0]
+        self.assertEqual(case["status"], MakeupCase.Status.CANCELLED)
+        self.assertEqual(case["appointments"][0]["status"], MakeupAppointment.Status.CANCELLED)
         self.assertEqual(
             MakeupAppointment.objects.get(pk=active["id"]).status,
             MakeupAppointment.Status.CANCELLED,
@@ -194,14 +208,11 @@ class MakeupApiTests(TestCase):
             format="json",
         )
         self.assertEqual(corrected.status_code, 200)
-        self.assertEqual(self.case(original)["status"], MakeupCase.Status.PENDING)
-        created = self.schedule(original, "2026-12-13", "12:00")
-        self.assertEqual(created.status_code, 201)
+        self.assertEqual(corrected.data["attendance_status"], ScheduledLesson.AttendanceStatus.ABSENT)
+        revoked = self.client.get("/api/makeups/").data[0]
+        self.assertEqual(revoked["status"], MakeupCase.Status.CANCELLED)
+        self.assertIn("histórico", revoked["eligibility_notice"])
         self.assertEqual(self.schedule(original, "2026-12-14", "13:00").status_code, 409)
-        self.assertEqual(MakeupAppointment.objects.filter(
-            makeup_case__original_lesson=original,
-            status=MakeupAppointment.Status.SCHEDULED,
-        ).count(), 1)
 
     def test_correcting_an_older_makeup_to_present_cancels_a_newer_active_one(self):
         original = self.create_absence()
@@ -269,7 +280,88 @@ class MakeupApiTests(TestCase):
             format="json",
         )
         self.assertEqual(response.status_code, 200)
-        response = self.client.get("/api/makeups/")
+        self.assertEqual(self.client.get("/api/makeups/").data, [])
+
+    def test_notice_requires_a_manual_decision_while_owner_cancellation_creates_pending_case(self):
+        lessons = [
+            ScheduledLesson.objects.create(
+                registration=self.student,
+                lesson_date="2026-12-10",
+                start_time=f"{hour:02d}:00",
+            )
+            for hour in (8, 9, 10, 11)
+        ]
+        results = ("present", "notice", "absent", "cancelled_by_owner")
+        for lesson, result in zip(lessons, results):
+            response = self.client.patch(
+                f"/api/lessons/{lesson.pk}/attendance/",
+                {"attendance_status": result},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.data["attendance_status"], result)
+
+        cases = self.client.get("/api/makeups/").data
+        self.assertEqual([case["original"]["id"] for case in cases], [lessons[3].pk])
+        self.assertEqual(cases[0]["status"], MakeupCase.Status.PENDING)
+
+        decision = self.client.post(
+            f"/api/lessons/{lessons[1].pk}/makeup/",
+            {"generate": True},
+            format="json",
+        )
+        self.assertEqual(decision.status_code, 201)
+        self.assertEqual(decision.data["status"], MakeupCase.Status.PENDING)
+        cases = self.client.get("/api/makeups/").data
+        self.assertCountEqual(
+            [case["original"]["id"] for case in cases],
+            [lessons[1].pk, lessons[3].pk],
+        )
+        repeated_decision = self.client.post(
+            f"/api/lessons/{lessons[1].pk}/makeup/",
+            {"generate": True}, format="json",
+        )
+        self.assertEqual(repeated_decision.status_code, 200)
+        self.assertEqual(MakeupCase.objects.filter(original_lesson=lessons[1]).count(), 1)
+
+    def test_completed_makeup_is_preserved_and_explained_when_original_eligibility_is_removed(self):
+        original = self.create_absence()
+        scheduled = self.schedule(original)
+        appointment = scheduled.data["replacement"]
+        self.client.patch(
+            f"/api/lessons/{appointment['lesson']['id']}/attendance/",
+            {"attendance_status": "present"},
+            format="json",
+        )
+
+        corrected = self.client.patch(
+            f"/api/lessons/{original.pk}/attendance/",
+            {"attendance_status": "absent"},
+            format="json",
+        )
+        self.assertEqual(corrected.status_code, 200)
+        self.assertIn("já foi concluída", corrected.data["attendance_notice"])
+        case = self.client.get("/api/makeups/").data[0]
+        self.assertEqual(case["status"], MakeupCase.Status.COMPLETED)
+        self.assertIn("foram preservados", case["eligibility_notice"])
+        self.assertEqual(
+            MakeupAppointment.objects.get(pk=appointment["id"]).status,
+            MakeupAppointment.Status.COMPLETED,
+        )
+
+    def test_cancelled_original_creates_makeup_without_becoming_an_absence(self):
+        lesson = ScheduledLesson.objects.create(
+            registration=self.student,
+            lesson_date="2026-12-10",
+            start_time="09:30",
+        )
+        response = self.client.patch(
+            f"/api/lessons/{lesson.pk}/attendance/",
+            {"attendance_status": "cancelled_by_owner"},
+            format="json",
+        )
+        self.assertEqual(response.data["attendance_status"], "cancelled_by_owner")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data[0]["original"]["id"], lesson.pk)
-        self.assertEqual(response.data[0]["status"], MakeupCase.Status.PENDING)
+        case = self.client.get("/api/makeups/").data[0]
+        self.assertEqual(case["original"]["id"], lesson.pk)
+        self.assertEqual(case["status"], MakeupCase.Status.PENDING)

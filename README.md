@@ -91,18 +91,139 @@ Não há geração recorrente, processamento de pagamentos nem envio de mensagen
 
 Acesse `/painel/agenda` com uma conta autenticada para escolher o dia, agendar uma aula
 para um cadastro revisado (`reviewed` ou `done`) e registrar ou corrigir presença/falta.
-Os horários são listados em ordem crescente. Cada aula guarda a data, o horário e a
-marcação de presença; recorrência, reposições e notificações ficam fora desta etapa.
+Os horários são listados em ordem crescente. Os resultados são Presente, Avisou com
+antecedência, Falta sem aviso ou Cancelada pela Letícia. Um aviso antecipado só cria
+uma reposição pendente quando a Letícia escolhe **Gerar reposição**; cancelar pela
+Letícia cria a reposição automaticamente. Falta sem aviso e aviso tardio ficam no
+histórico e não geram reposição.
 
 - `GET /api/lessons/students/`: lista somente alunos revisados da conta autenticada.
 - `GET /api/lessons/?day=2026-12-10`: lista as aulas do dia, em ordem de horário.
   Sem `day`, usa a data local do servidor.
 - `POST /api/lessons/`: recebe `registration` (ID), `lesson_date` (`AAAA-MM-DD`) e
   `start_time` (`HH:MM`). O servidor valida novamente a titularidade e a revisão do aluno.
-- `PATCH /api/lessons/{id}/attendance/`: recebe `attendance_status` como `present` ou
-  `absent`; uma nova marcação substitui a anterior e permite corrigir presença/falta.
+- `PATCH /api/lessons/{id}/attendance/`: recebe `attendance_status` como `present`,
+  `notice`, `absent` ou `cancelled_by_owner`; permite corrigir a marcação. Quando
+  retirar a elegibilidade de uma aula com reposição agendada, o servidor exige
+  `confirm_cancel_replacement=true` e informa qual horário será cancelado.
+- `POST /api/lessons/{id}/makeup/` com `{"generate":true}` registra a decisão de gerar
+  uma reposição para um aviso antecipado. O caso fica Pendente para agendamento manual.
 
 Todas as rotas exigem sessão autenticada; alterações também exigem CSRF.
+
+Faltas anteriores a esta regra são migradas para `legacy_absence`, exibidas como
+“Falta antiga — motivo não registrado”. A migração não inventa se houve aviso e mantém
+os `MakeupCase` já gravados, incluindo os direitos de reposição registrados antes.
+
+## Reposições — regra do piloto
+
+A aba **Reposições** reúne decisões e reposições elegíveis da conta autenticada. Avisos
+antecipados aparecem na Agenda com a ação **Gerar reposição pendente**; só então entram
+na lista para agendamento. Cancelamentos feitos pela Letícia entram automaticamente
+como Pendentes. Falta sem aviso e aviso tardio permanecem no histórico sem gerar caso.
+
+O agendamento exige uma data e horário posteriores à aula original e usa o mesmo aluno.
+Remarcações e cancelamentos ficam no histórico. A restrição parcial de unicidade no
+banco permite no máximo uma reposição agendada por falta. A correção de uma aula que
+retire essa elegibilidade pede confirmação quando existe um horário marcado; uma
+reposição concluída permanece no histórico e é explicada na interface. A reposição
+cancelada por essa correção fica visível como Cancelada, com o histórico preservado.
+
+## Publicar o piloto no Render
+
+O `render.yaml` descreve um Web Service Docker e um PostgreSQL gerenciado, ambos no
+plano gratuito e na região Oregon. Nenhum recurso é criado até você conectar a branch
+ao Render e confirmar a aplicação do Blueprint no painel.
+
+### Criar os recursos no painel
+
+1. Faça push da branch aprovada para o GitHub depois da revisão e abra o PR na ordem
+   descrita na entrega do piloto.
+2. No Render, escolha **New → Blueprint Instance** e conecte o repositório PersonalOS.
+3. Aponte o Blueprint para a branch do piloto e confira a lista: um Web Service
+   `personalos-piloto` e um Postgres `personalos-piloto-db`, ambos **Free**.
+4. Revise o nome/região e só então confirme **Apply**. O Blueprint vincula
+   `DATABASE_URL` ao Postgres e gera `SECRET_KEY` no Render.
+5. No painel do Web Service, confirme `DJANGO_DEBUG=0`. Render fornece
+   `RENDER_EXTERNAL_HOSTNAME`; a aplicação usa esse host para `ALLOWED_HOSTS` e para a
+   origem HTTPS confiável de CSRF. Para domínio próprio, configure também
+   `DJANGO_ALLOWED_HOSTS` e `DJANGO_CSRF_TRUSTED_ORIGINS`.
+
+Não coloque `DATABASE_URL` nem `SECRET_KEY` no Git. Em produção, o app falha ao iniciar
+sem PostgreSQL, chave secreta e host explícito. HTTPS, redirecionamento, cookies de
+sessão/CSRF seguros e cabeçalho do proxy do Render ficam ativados com `DEBUG=False`.
+HSTS vale por um ano e inclui subdomínios; preload fica desativado até uma revisão
+separada do domínio definitivo.
+
+### Build, migrações e inicialização
+
+O Dockerfile usa Node `26.13.1`, Python `3.12.6` (a versão local do projeto), instala
+as dependências já declaradas, executa `npm ci` e `npm run build`, copia o React para
+`dist/`, e coleta os assets com WhiteNoise. O comando de build local é:
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+python manage.py collectstatic --noinput
+```
+
+O Render Free não disponibiliza comando de pré-deploy. Por isso o `CMD` aplica
+`python manage.py migrate` antes de iniciar o Gunicorn com um worker. Isso também
+aplica a primeira migração ao subir o banco vazio. Se estiver usando um ambiente com
+shell e preferir executar manualmente, aplique `python manage.py migrate` antes de
+iniciar `gunicorn traineros.wsgi:application --bind 0.0.0.0:$PORT --workers 1`.
+
+Django atende o React no mesmo domínio e devolve a SPA nas rotas diretas como `/login`,
+`/convite/...` e `/painel/alunos`. `/api/`, `/accounts/`, `/admin/` e `/static/` ficam
+reservados às rotas existentes.
+
+### Criar a conta comum para a Letícia
+
+O plano Free não oferece shell do serviço. Crie a conta localmente, conectando o
+comando de administração ao **External Database URL** do Postgres no painel do Render.
+Instale as dependências e execute em um terminal local interativo:
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+$env:DATABASE_URL = Read-Host "External Database URL do Postgres do piloto"
+$env:DJANGO_DEBUG = "1"
+python manage.py create_pilot_user --username leticia --full-name "Letícia"
+Remove-Item Env:DATABASE_URL
+Remove-Item Env:DJANGO_DEBUG
+```
+
+O comando pede a senha duas vezes sem exibi-la e valida os requisitos do Django. Ele
+cria uma conta comum sem privilégios de staff ou superusuário. Use uma senha temporária
+forte, entregue-a à Letícia por um canal privado e peça que a troque após entrar. Não
+registre senha, URL externo nem dados reais de alunos no README, em fixtures ou no Git.
+
+### PDFs e persistência
+
+O PDF do contrato é armazenado em `ContractDocument.pdf_content` no PostgreSQL, junto
+com o snapshot imutável. Ele não depende do disco efêmero do serviço e sobrevive a
+reinícios e novos deploys enquanto o banco existir. Não há upload de PDF em `MEDIA_ROOT`.
+Antes de qualquer piloto com dados, confira no painel o ciclo de vida do banco e faça
+backup/exportação fora do serviço.
+
+**Limites do plano gratuito:** o Web Service pode suspender após inatividade e seu disco
+local é efêmero. O PostgreSQL gratuito tem limite de 1 GB, expira após 30 dias e não
+oferece backups gerenciados; o plano é adequado para demonstração curta com dados
+fictícios, não para guardar dados de clientes. Confirme qualquer upgrade ou contratação
+antes de criar recursos pagos.
+
+### Roteiro do piloto publicado
+
+- Entrar com a conta comum e sair; testar diretamente `/login` e recarregar
+  `/painel/alunos` e `/painel/agenda`.
+- No celular, criar convite, abrir o link em janela separada e enviar cadastro fictício.
+- Revisar o cadastro e concluir; gerar o PDF e baixar em Documentos.
+- Na Agenda, registrar **Cancelada pela Letícia** e confirmar a reposição pendente.
+- Registrar outra aula como **Falta sem aviso**; conferir que fica no histórico e não gera reposição.
+- Registrar uma mensalidade fictícia e marcá-la como paga.
+- Repetir o acesso com uma segunda conta fictícia e confirmar que alunos, aulas,
+  mensalidades, reposições e documentos da primeira conta não aparecem.
+- Baixar o PDF, realizar um novo deploy e baixar novamente para confirmar que o arquivo
+  continua disponível no PostgreSQL.
 
 ## Build e testes
 

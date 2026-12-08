@@ -33,10 +33,14 @@ class MakeupCaseSerializer(serializers.ModelSerializer):
     original = LessonSerializer(source="original_lesson", read_only=True)
     appointments = MakeupAppointmentSerializer(many=True, read_only=True)
     replacement = serializers.SerializerMethodField()
+    eligibility_notice = serializers.SerializerMethodField()
 
     class Meta:
         model = MakeupCase
-        fields = ("id", "status", "original", "replacement", "appointments")
+        fields = (
+            "id", "status", "original", "replacement", "appointments",
+            "eligibility_notice",
+        )
 
     def get_replacement(self, case):
         if case.status == MakeupCase.Status.SCHEDULED:
@@ -54,3 +58,29 @@ class MakeupCaseSerializer(serializers.ModelSerializer):
         else:
             appointment = None
         return MakeupAppointmentSerializer(appointment).data if appointment else None
+
+    def get_eligibility_notice(self, case):
+        original_status = case.original_lesson.attendance_status
+        if case.status == MakeupCase.Status.CANCELLED:
+            return (
+                "A marcação da aula original foi corrigida e a reposição agendada foi "
+                "cancelada. O histórico continua disponível."
+            )
+        if (
+            case.status == MakeupCase.Status.COMPLETED
+            and original_status not in {
+                ScheduledLesson.AttendanceStatus.NOTICE,
+                ScheduledLesson.AttendanceStatus.CANCELLED_BY_OWNER,
+                ScheduledLesson.AttendanceStatus.LEGACY_ABSENCE,
+            }
+        ):
+            return (
+                "A marcação da aula original foi corrigida. A reposição concluída "
+                "e o histórico foram preservados."
+            )
+        if original_status == ScheduledLesson.AttendanceStatus.LEGACY_ABSENCE:
+            return (
+                "Falta antiga: o motivo não foi registrado. O direito de reposição "
+                "já existente foi preservado."
+            )
+        return None

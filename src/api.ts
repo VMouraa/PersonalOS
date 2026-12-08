@@ -70,8 +70,17 @@ export interface ScheduledLesson {
   student_name: string;
   lesson_date: string;
   start_time: string;
-  attendance_status: "scheduled" | "present" | "absent";
+  attendance_status:
+    | "scheduled"
+    | "present"
+    | "absent"
+    | "notice"
+    | "cancelled_by_owner"
+    | "legacy_absence";
+  attendance_notice?: string | null;
 }
+
+export type AttendanceResult = Exclude<ScheduledLesson["attendance_status"], "scheduled">;
 
 export interface MakeupAppointment {
   id: number;
@@ -82,16 +91,18 @@ export interface MakeupAppointment {
 
 export interface MakeupCase {
   id: number;
-  status: "pending" | "scheduled" | "completed";
+  status: "pending" | "scheduled" | "completed" | "cancelled";
   original: ScheduledLesson;
   replacement: MakeupAppointment | null;
   appointments: MakeupAppointment[];
+  eligibility_notice?: string | null;
 }
 
 export class ApiError extends Error {
   constructor(
     public readonly status: number,
     message: string,
+    public readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -117,7 +128,8 @@ async function readError(response: Response): Promise<ApiError> {
   if (typeof body === "object" && body !== null && "detail" in body) {
     const detail = (body as { detail: unknown }).detail;
     if (typeof detail === "string") {
-      return new ApiError(response.status, detail);
+      const code = "code" in body && typeof body.code === "string" ? body.code : undefined;
+      return new ApiError(response.status, detail, code);
     }
   }
   if (typeof body === "object" && body !== null) {
@@ -130,6 +142,35 @@ async function readError(response: Response): Promise<ApiError> {
     if (messages) return new ApiError(response.status, messages);
   }
   return new ApiError(response.status, `A solicitação falhou (${response.status}).`);
+}
+
+export async function updateLessonAttendance(
+  lessonId: number,
+  attendanceStatus: AttendanceResult,
+): Promise<ScheduledLesson | null> {
+  const submit = (confirmCancelReplacement: boolean) => apiRequest<ScheduledLesson>(
+    `/api/lessons/${lessonId}/attendance/`,
+    {
+      method: "PATCH",
+      body: JSON.stringify({
+        attendance_status: attendanceStatus,
+        confirm_cancel_replacement: confirmCancelReplacement,
+      }),
+    },
+  );
+
+  try {
+    return await submit(false);
+  } catch (error) {
+    if (
+      !(error instanceof ApiError)
+      || error.code !== "active_replacement_confirmation_required"
+    ) {
+      throw error;
+    }
+    if (!window.confirm(error.message)) return null;
+    return submit(true);
+  }
 }
 
 export async function apiRequest<T>(

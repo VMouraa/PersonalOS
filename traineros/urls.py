@@ -1,5 +1,5 @@
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 
 from invitations.billing_views import MonthlyFeeListCreateView, MonthlyFeePayView
 from invitations.agenda_views import (
@@ -24,6 +24,7 @@ from invitations.views import (
     RegistrationDetailView,
     RegistrationListView,
 )
+from traineros.frontend_views import frontend_app
 
 urlpatterns = [
     path("admin/", admin.site.urls),
@@ -60,5 +61,10 @@ urlpatterns = [
         "api/registrations/<int:pk>/documents/",
         RegistrationContractCreateView.as_view(),
         name="registration-document-create",
+    ),
+    re_path(
+        r"^(?!(?:admin|accounts|api|static)(?:/|$)).*$",
+        frontend_app,
+        name="frontend-app",
     ),
 ]

@@ -12,6 +12,7 @@ import type { FormEvent, ReactNode } from "react";
 import MonthlyFeesPage from "./MonthlyFeesPage";
 import AgendaPage from "./AgendaPage";
 import AttendanceActions from "./AttendanceActions";
+import { attendanceResultMessage, attendanceStatusIcon, attendanceStatusLabel } from "./AttendanceActions";
 import Icon, { type IconName } from "./Icons";
 import SectionSkeleton from "./SectionSkeleton";
 import {
@@ -21,6 +22,8 @@ import {
   initializeCsrf,
   login as loginUser,
   logout as logoutUser,
+  updateLessonAttendance,
+  type AttendanceResult,
   type Invitation,
   type ContractDocument,
   type MakeupCase,
@@ -247,7 +250,7 @@ function Dashboard({ error: authError }: { error: string }) {
   const [error, setError] = useState("");
   const [attendanceError, setAttendanceError] = useState("");
   const [attendanceBusy, setAttendanceBusy] = useState<number | null>(null);
-  const [attendanceNotice, setAttendanceNotice] = useState<{ lessonId: number; message: string; status: "present" | "absent" } | null>(null);
+  const [attendanceNotice, setAttendanceNotice] = useState<{ lessonId: number; message: string; status: AttendanceResult } | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [createdInvite, setCreatedInvite] = useState<Invitation | null>(null);
   const [copied, setCopied] = useState(false);
@@ -274,18 +277,20 @@ function Dashboard({ error: authError }: { error: string }) {
 
   useEffect(() => { void refresh(); }, []);
 
-  async function updateAttendance(lesson: ScheduledLesson, status: "present" | "absent") {
+  async function updateAttendance(lesson: ScheduledLesson, status: AttendanceResult) {
     if (attendanceBusy !== null) return;
     setAttendanceBusy(lesson.id);
     setAttendanceError("");
     setAttendanceNotice(null);
     try {
-      const updated = await apiRequest<ScheduledLesson>(`/api/lessons/${lesson.id}/attendance/`, {
-        method: "PATCH",
-        body: JSON.stringify({ attendance_status: status }),
-      });
+      const updated = await updateLessonAttendance(lesson.id, status);
+      if (!updated) return;
       setLessons((current) => current.map((item) => item.id === lesson.id ? updated : item));
-      setAttendanceNotice({ lessonId: lesson.id, status, message: status === "present" ? "Presença registrada." : "Falta registrada." });
+      setAttendanceNotice({
+        lessonId: lesson.id,
+        status,
+        message: updated.attendance_notice || attendanceResultMessage(status),
+      });
       void apiRequest<MakeupCase[]>("/api/makeups/").then(setMakeupCases).catch(() => undefined);
     } catch (requestError) {
       setAttendanceError(errorMessage(requestError));
@@ -365,9 +370,9 @@ function Dashboard({ error: authError }: { error: string }) {
               <div className="today-lesson-list" aria-busy={attendanceBusy !== null}>{lessons.map((lesson) => <article className="today-lesson-row" key={lesson.id}>
                 <time className="today-lesson-time" dateTime={`${lesson.lesson_date}T${lesson.start_time}`}>{formatTime(lesson.start_time)}</time>
                 <div className="today-lesson-details">
-                  {attendanceNotice?.lessonId === lesson.id && <p className="today-feedback" role="status" aria-live="polite"><Icon name={attendanceNotice.status} size={17} />{attendanceNotice.message}</p>}
+                  {attendanceNotice?.lessonId === lesson.id && <p className="today-feedback" role="status" aria-live="polite"><Icon name={attendanceStatusIcon(attendanceNotice.status)} size={17} />{attendanceNotice.message}</p>}
                   <div className="today-lesson-heading"><h3>{lesson.student_name}</h3>
-                    <span className={`lesson-status lesson-status-${lesson.attendance_status}`} role="status">{lesson.attendance_status === "scheduled" ? "Agendada" : lesson.attendance_status === "present" ? "Presente" : "Falta"}</span></div>
+                    <span className={`lesson-status lesson-status-${lesson.attendance_status}`} role="status">{attendanceStatusLabel(lesson.attendance_status)}</span></div>
                   <div className="today-lesson-actions"><AttendanceActions status={lesson.attendance_status} disabled={attendanceBusy !== null}
                     busy={attendanceBusy === lesson.id} onUpdate={(status) => void updateAttendance(lesson, status)} /></div>
                 </div>

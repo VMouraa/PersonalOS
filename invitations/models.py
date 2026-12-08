@@ -111,6 +111,9 @@ class ScheduledLesson(models.Model):
         SCHEDULED = "scheduled", "Agendada"
         PRESENT = "present", "Presente"
         ABSENT = "absent", "Falta"
+        NOTICE = "notice", "Avisou com antecedência"
+        CANCELLED_BY_OWNER = "cancelled_by_owner", "Cancelada pela Letícia"
+        LEGACY_ABSENCE = "legacy_absence", "Falta antiga (motivo não registrado)"
 
     registration = models.ForeignKey(
         Registration, on_delete=models.CASCADE, related_name="scheduled_lessons",
@@ -125,7 +128,7 @@ class ScheduledLesson(models.Model):
     lesson_date = models.DateField(db_index=True)
     start_time = models.TimeField()
     attendance_status = models.CharField(
-        max_length=10,
+        max_length=24,
         choices=AttendanceStatus.choices,
         default=AttendanceStatus.SCHEDULED,
     )
@@ -142,6 +145,7 @@ class MakeupCase(models.Model):
         PENDING = "pending", "Pendente"
         SCHEDULED = "scheduled", "Agendada"
         COMPLETED = "completed", "Concluída"
+        CANCELLED = "cancelled", "Cancelada"
 
     original_lesson = models.OneToOneField(
         ScheduledLesson,
