@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiRequest, errorMessage, type MakeupCase } from "./api";
+import SectionSkeleton from "./SectionSkeleton";
 
 type Draft = { caseId: number; lessonDate: string; startTime: string; rescheduling: boolean };
 
@@ -8,6 +9,7 @@ const stateLabels: Record<MakeupCase["status"], string> = {
   pending: "Pendente",
   scheduled: "Agendada",
   completed: "Concluída",
+  cancelled: "Cancelada",
 };
 
 const historyLabels: Record<string, string> = {
@@ -25,6 +27,17 @@ function formatDate(value: string) {
 
 function formatTime(value: string) {
   return value.slice(0, 5);
+}
+
+function originalDescription(item: MakeupCase) {
+  switch (item.original.attendance_status) {
+    case "notice": return "Aluno avisou com antecedência";
+    case "cancelled_by_owner": return "Aula cancelada pela Letícia";
+    case "legacy_absence": return "Falta antiga · motivo não registrado";
+    case "present": return "Aula original corrigida · presença registrada";
+    case "absent": return "Falta sem aviso";
+    default: return "Aula original";
+  }
 }
 
 export default function ReplacementsPanel({
@@ -135,7 +148,6 @@ export default function ReplacementsPanel({
       <div className="section-heading makeups-heading">
         <div>
           <h2 id="makeups-title">Reposições</h2>
-          <p className="muted">Acompanhe as faltas e defina a próxima ação para cada aluno.</p>
         </div>
         <span className="makeups-count">{cases.length} {cases.length === 1 ? "falta" : "faltas"}</span>
       </div>
@@ -145,10 +157,10 @@ export default function ReplacementsPanel({
       {loadError && <p className="notice notice-error agenda-notice" role="alert">{loadError}</p>}
 
       {loading ? (
-        <p className="muted" role="status">Carregando reposições…</p>
+        <SectionSkeleton label="Carregando reposições" count={3} />
       ) : loadError ? null : cases.length === 0 ? (
         <p className="empty-state makeups-empty" role="status">
-          Nenhuma falta pendente de reposição. As faltas registradas na Agenda aparecerão aqui.
+          Nenhuma reposição pendente. Avisos antecipados e cancelamentos pela Letícia aparecem aqui; faltas sem aviso permanecem no histórico.
         </p>
       ) : (
         <div className="makeup-list">
@@ -158,13 +170,17 @@ export default function ReplacementsPanel({
                 <div className="makeup-student">
                   <h3>{item.original.student_name}</h3>
                   <p className="muted">
-                    Falta original · {formatDate(item.original.lesson_date)} às {formatTime(item.original.start_time)}
+                    {originalDescription(item)} · {formatDate(item.original.lesson_date)} às {formatTime(item.original.start_time)}
                   </p>
                 </div>
                 <span className={`lesson-status makeup-status makeup-status-${item.status}`} role="status">
                   {stateLabels[item.status]}
                 </span>
               </div>
+
+              {item.eligibility_notice && (
+                <p className="makeup-eligibility-notice" role="note">{item.eligibility_notice}</p>
+              )}
 
               {item.replacement && (
                 <div className="makeup-next-step">

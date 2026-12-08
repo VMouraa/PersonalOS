@@ -1,4 +1,5 @@
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -19,11 +20,28 @@ def owner_makeup_appointments(user):
 def makeup_case_queryset(user):
     return MakeupCase.objects.filter(
         original_lesson__registration__invitation__owner=user,
-        original_lesson__attendance_status=ScheduledLesson.AttendanceStatus.ABSENT,
+    ).filter(
+        Q(original_lesson__attendance_status__in=[
+            ScheduledLesson.AttendanceStatus.NOTICE,
+            ScheduledLesson.AttendanceStatus.CANCELLED_BY_OWNER,
+            ScheduledLesson.AttendanceStatus.LEGACY_ABSENCE,
+        ]) | Q(status__in=[MakeupCase.Status.COMPLETED, MakeupCase.Status.CANCELLED]),
     ).select_related(
         "original_lesson", "original_lesson__registration",
     ).prefetch_related(
         "appointments__lesson", "appointments__lesson__registration",
+    )
+
+
+def original_is_eligible(original):
+    if original.attendance_status in {
+        ScheduledLesson.AttendanceStatus.NOTICE,
+        ScheduledLesson.AttendanceStatus.CANCELLED_BY_OWNER,
+    }:
+        return True
+    return (
+        original.attendance_status == ScheduledLesson.AttendanceStatus.LEGACY_ABSENCE
+        and MakeupCase.objects.filter(original_lesson=original).exists()
     )
 
 
@@ -44,8 +62,16 @@ class MakeupScheduleView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request, pk):
+        if request.data.get("generate") is True:
+            if set(request.data.keys()) != {"generate"}:
+                return Response(
+                    {"detail": "Para registrar a decisão, envie somente o campo generate."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            return self.create_pending_case(request, pk)
+
         original = get_object_or_404(owner_lessons(request.user), pk=pk)
-        if original.attendance_status != ScheduledLesson.AttendanceStatus.ABSENT:
+        if not original_is_eligible(original):
             return conflict("A aula original não está elegível para reposição.")
 
         serializer = MakeupScheduleSerializer(
@@ -59,7 +85,7 @@ class MakeupScheduleView(APIView):
                 original = get_object_or_404(
                     owner_lessons(request.user).select_for_update(), pk=pk,
                 )
-                if original.attendance_status != ScheduledLesson.AttendanceStatus.ABSENT:
+                if not original_is_eligible(original):
                     return conflict("A aula original não está elegível para reposição.")
                 case, _ = MakeupCase.objects.get_or_create(original_lesson=original)
                 case = MakeupCase.objects.select_for_update().get(pk=case.pk)
@@ -67,6 +93,9 @@ class MakeupScheduleView(APIView):
                     return conflict("Esta falta já foi concluída com uma reposição.")
                 if case.status == MakeupCase.Status.SCHEDULED:
                     return conflict("Já existe uma reposição agendada para esta falta.")
+                if case.status == MakeupCase.Status.CANCELLED:
+                    case.status = MakeupCase.Status.PENDING
+                    case.save(update_fields=["status", "updated_at"])
 
                 lesson = ScheduledLesson.objects.create(
                     registration=original.registration,
@@ -82,6 +111,30 @@ class MakeupScheduleView(APIView):
 
         case = makeup_case_queryset(request.user).get(pk=case.pk)
         return Response(MakeupCaseSerializer(case).data, status=status.HTTP_201_CREATED)
+
+    @transaction.atomic
+    def create_pending_case(self, request, pk):
+        original = get_object_or_404(
+            owner_lessons(request.user).select_for_update(), pk=pk,
+        )
+        if original.attendance_status != ScheduledLesson.AttendanceStatus.NOTICE:
+            return conflict("Somente um aviso antecipado pode gerar reposição por decisão da Letícia.")
+
+        case, created = MakeupCase.objects.get_or_create(original_lesson=original)
+        case = MakeupCase.objects.select_for_update().get(pk=case.pk)
+        if case.status == MakeupCase.Status.COMPLETED:
+            return conflict("Esta aula já tem uma reposição concluída.")
+        if case.status == MakeupCase.Status.SCHEDULED:
+            return conflict("Já existe uma reposição agendada para esta aula.")
+        if case.status == MakeupCase.Status.CANCELLED:
+            case.status = MakeupCase.Status.PENDING
+            case.save(update_fields=["status", "updated_at"])
+
+        case = makeup_case_queryset(request.user).get(pk=case.pk)
+        return Response(
+            MakeupCaseSerializer(case).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
 
 class MakeupRescheduleView(APIView):
@@ -108,7 +161,7 @@ class MakeupRescheduleView(APIView):
                 )
                 if appointment.status != MakeupAppointment.Status.SCHEDULED:
                     return conflict("Somente uma reposição agendada pode ser remarcada.")
-                if original.attendance_status != ScheduledLesson.AttendanceStatus.ABSENT:
+                if not original_is_eligible(original):
                     return conflict("A aula original não está mais elegível para reposição.")
 
                 appointment.status = MakeupAppointment.Status.CANCELLED

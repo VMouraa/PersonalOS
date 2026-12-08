@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
-import { apiRequest, errorMessage, type Registration, type ScheduledLesson } from "./api";
+import { apiRequest, errorMessage, updateLessonAttendance, type AttendanceResult, type MakeupCase, type Registration, type ScheduledLesson } from "./api";
+import AttendanceActions from "./AttendanceActions";
+import { attendanceResultMessage, attendanceStatusLabel } from "./AttendanceActions";
 import ReplacementsPanel from "./ReplacementsPanel";
-
-type AttendanceStatus = ScheduledLesson["attendance_status"];
 
 function localDay(date = new Date()) {
   const year = date.getFullYear();
@@ -21,12 +21,6 @@ function displayDay(value: string) {
 function displayTime(value: string) {
   return value.slice(0, 5);
 }
-
-const attendanceLabels: Record<AttendanceStatus, string> = {
-  scheduled: "Agendada",
-  present: "Presente",
-  absent: "Falta",
-};
 
 export default function AgendaPage() {
   const [day, setDay] = useState(localDay);
@@ -103,18 +97,34 @@ export default function AgendaPage() {
     }
   }
 
-  async function updateAttendance(lesson: ScheduledLesson, attendanceStatus: AttendanceStatus) {
-    if (busy !== null || attendanceStatus === "scheduled") return;
+  async function updateAttendance(lesson: ScheduledLesson, attendanceStatus: AttendanceResult) {
+    if (busy !== null || attendanceStatus === lesson.attendance_status) return;
     setBusy(lesson.id);
     setActionError("");
     setNotice("");
     try {
-      const updated = await apiRequest<ScheduledLesson>(`/api/lessons/${lesson.id}/attendance/`, {
-        method: "PATCH",
-        body: JSON.stringify({ attendance_status: attendanceStatus }),
-      });
+      const updated = await updateLessonAttendance(lesson.id, attendanceStatus);
+      if (!updated) return;
       setLessons((current) => current.map((item) => item.id === lesson.id ? updated : item));
-      setNotice(attendanceStatus === "present" ? "Presença registrada." : "Falta registrada.");
+      setNotice(updated.attendance_notice || attendanceResultMessage(attendanceStatus));
+    } catch (error) {
+      setActionError(errorMessage(error));
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function generateMakeup(lesson: ScheduledLesson) {
+    if (busy !== null || lesson.attendance_status !== "notice") return;
+    setBusy(lesson.id);
+    setActionError("");
+    setNotice("");
+    try {
+      await apiRequest<MakeupCase>(`/api/lessons/${lesson.id}/makeup/`, {
+        method: "POST",
+        body: JSON.stringify({ generate: true }),
+      });
+      setNotice(`Reposição de ${lesson.student_name} criada como pendente. Você pode agendá-la na aba Reposições.`);
     } catch (error) {
       setActionError(errorMessage(error));
     } finally {
@@ -205,24 +215,17 @@ export default function AgendaPage() {
                     <div className="lesson-heading-row">
                       <h3>{lesson.student_name}</h3>
                       <span className={`lesson-status lesson-status-${lesson.attendance_status}`} role="status">
-                        {attendanceLabels[lesson.attendance_status]}
+                        {attendanceStatusLabel(lesson.attendance_status)}
                       </span>
                     </div>
                     <div className="lesson-actions">
-                      {lesson.attendance_status === "scheduled" ? (
-                        <>
-                          <button type="button" disabled={busy !== null} aria-busy={busy === lesson.id}
-                            onClick={() => void updateAttendance(lesson, "present")}>Presente</button>
-                          <button type="button" className="secondary" disabled={busy !== null} aria-busy={busy === lesson.id}
-                            onClick={() => void updateAttendance(lesson, "absent")}>Falta</button>
-                        </>
-                      ) : lesson.attendance_status === "present" ? (
-                        <button type="button" className="secondary" disabled={busy !== null} aria-busy={busy === lesson.id}
-                          onClick={() => void updateAttendance(lesson, "absent")}>Marcar falta</button>
-                      ) : (
-                        <button type="button" disabled={busy !== null} aria-busy={busy === lesson.id}
-                          onClick={() => void updateAttendance(lesson, "present")}>Marcar presente</button>
-                      )}
+                      <AttendanceActions
+                        status={lesson.attendance_status}
+                        disabled={busy !== null}
+                        busy={busy === lesson.id}
+                        onUpdate={(status) => void updateAttendance(lesson, status)}
+                        onGenerateMakeup={() => void generateMakeup(lesson)}
+                      />
                     </div>
                   </div>
                 </article>
