@@ -1,0 +1,13 @@
+.git
+.gitnexus
+.venv
+.claude
+.codex
+.agents
+node_modules
+dist
+staticfiles
+db.sqlite3
+test_db.sqlite3
+__pycache__
+*.py[cod]
