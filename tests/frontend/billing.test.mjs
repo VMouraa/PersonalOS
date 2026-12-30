@@ -51,8 +51,19 @@ test("baixa manual está disponível somente para mensalidades não pagas", () =
 
 test("bloqueia novas baixas enquanto uma operação está em andamento", () => {
   const html = render({ busy: 1 });
-  assert.match(html, /Registrando pagamento/);
+  assert.match(html, /Salvando/);
   assert.equal((html.match(/disabled/g) || []).length, 2);
+});
+
+test("confirms payment in the matching item after API success", () => {
+  const html = render({ paymentFeedbackId: 1 });
+  assert.match(html, /João da Conceição[\s\S]*Pagamento confirmado/);
+  assert.match(html, /role="status" aria-live="polite"/);
+});
+
+test("keeps a payment error in the matching item", () => {
+  const html = render({ paymentErrors: { 2: "Falha fictícia ao salvar." } });
+  assert.match(html, /Ágata Souza[\s\S]*role="alert"[^>]*>Falha fictícia ao salvar/);
 });
 
 test("carregamento não mostra valores antigos nem um falso vazio", () => {

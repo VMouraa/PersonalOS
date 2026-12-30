@@ -16,7 +16,9 @@ export type IconName =
   | "makeups"
   | "logout"
   | "add"
-  | "close";
+  | "close"
+  | "collapse"
+  | "expand";
 
 const paths: Record<IconName, ReactNode> = {
   today: <><rect x="3" y="4.5" width="18" height="17" rx="2.5" /><path d="M7.5 2.5v4M16.5 2.5v4M3 9.5h18M8 13h3v3H8z" /></>,
@@ -35,6 +37,8 @@ const paths: Record<IconName, ReactNode> = {
   logout: <><path d="M10 17l5-5-5-5M15 12H3" /><path d="M12 3h6a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-6" /></>,
   add: <path d="M12 5v14M5 12h14" />,
   close: <path d="m18 6-12 12M6 6l12 12" />,
+  collapse: <><path d="M14 4h6a1 1 0 0 1 1 1v14a1 1 0 0 1-1 1h-6M10 8l-4 4 4 4M6 12h9" /></>,
+  expand: <><path d="M10 4H4a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h6M14 8l4 4-4 4M18 12H9" /></>,
 };
 
 export default function Icon({

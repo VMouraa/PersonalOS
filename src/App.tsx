@@ -808,7 +808,7 @@ function ReviewPage({
       <PageHeading
         eyebrow="Revisão do cadastro"
         title={registration?.name ?? "Cadastro"}
-        subtitle="Confira os dados recebidos. Ao concluir a revisão, você poderá emitir o PDF demonstrativo."
+        subtitle="Confira os dados recebidos. Ao concluir a revisão, você poderá emitir a minuta do contrato."
       />
       {loading ? (
         <SectionSkeleton variant="form" count={5} label="Carregando cadastro para revisão" />
@@ -986,6 +986,11 @@ function readAppearance(): Appearance {
   return "system";
 }
 
+function readSidebarCollapsed() {
+  try { return window.localStorage.getItem("personalos-sidebar-collapsed") === "true"; }
+  catch { return false; }
+}
+
 function AppearancePicker({ value, onChange }: { value: Appearance; onChange: (value: Appearance) => void }) {
   return <fieldset className="appearance-picker">
     <legend>Aparência</legend>
@@ -1002,18 +1007,41 @@ function AppearancePicker({ value, onChange }: { value: Appearance; onChange: (v
   </fieldset>;
 }
 
+function ThemeToggle({ theme, onToggle }: { theme: "light" | "dark"; onToggle: () => void }) {
+  const nextTheme = theme === "dark" ? "light" : "dark";
+  return <button className="theme-toggle" type="button" aria-label={`Ativar tema ${nextTheme === "dark" ? "escuro" : "claro"}`}
+    title={`Ativar tema ${nextTheme === "dark" ? "escuro" : "claro"}`} onClick={onToggle}>
+    <Icon key={theme} className="theme-toggle-icon" name={theme === "dark" ? "sun" : "moon"} size={19} />
+    <span>Ativar tema {nextTheme === "dark" ? "escuro" : "claro"}</span>
+  </button>;
+}
+
 function PanelNavLink({ to, end, icon, children }: { to: string; end?: boolean; icon: IconName; children: ReactNode }) {
-  return <NavLink to={to} end={end}><Icon name={icon} size={19} /><span>{children}</span></NavLink>;
+  return <NavLink to={to} end={end} aria-label={String(children)} data-tooltip={String(children)}>
+    <Icon name={icon} size={19} /><span>{children}</span>
+  </NavLink>;
 }
 
 function PanelLayout({ onLogout, children }: { onLogout: () => void; children: ReactNode }) {
   const location = useLocation();
   const [appearance, setAppearance] = useState<Appearance>(readAppearance);
   const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
   const [moreOpen, setMoreOpen] = useState(false);
-  const moreButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileMoreButtonRef = useRef<HTMLButtonElement>(null);
+  const desktopMoreButtonRef = useRef<HTMLButtonElement>(null);
   const moreDocumentRef = useRef<HTMLAnchorElement>(null);
+  const isDocumentsPage = location.pathname.startsWith("/painel/documentos");
   const theme = appearance === "system" ? (systemDark ? "dark" : "light") : appearance;
+
+  function toggleTheme() {
+    setAppearance(theme === "dark" ? "light" : "dark");
+  }
+
+  function closeMoreAndRestoreFocus() {
+    setMoreOpen(false);
+    (window.matchMedia("(max-width: 720px)").matches ? mobileMoreButtonRef.current : desktopMoreButtonRef.current)?.focus();
+  }
 
   useEffect(() => {
     try { window.localStorage.setItem("personalos-appearance", appearance); } catch { /* session preference remains active */ }
@@ -1025,13 +1053,16 @@ function PanelLayout({ onLogout, children }: { onLogout: () => void; children: R
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+  useEffect(() => {
+    try { window.localStorage.setItem("personalos-sidebar-collapsed", String(sidebarCollapsed)); } catch { /* device storage can be disabled */ }
+  }, [sidebarCollapsed]);
   useEffect(() => setMoreOpen(false), [location.pathname]);
   useEffect(() => {
     if (!moreOpen) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         setMoreOpen(false);
-        moreButtonRef.current?.focus();
+        (window.matchMedia("(max-width: 720px)").matches ? mobileMoreButtonRef.current : desktopMoreButtonRef.current)?.focus();
       }
     };
     window.addEventListener("keydown", onKeyDown);
@@ -1039,9 +1070,16 @@ function PanelLayout({ onLogout, children }: { onLogout: () => void; children: R
   }, [moreOpen]);
   useEffect(() => { if (moreOpen) moreDocumentRef.current?.focus(); }, [moreOpen]);
 
-  return <div className="app-shell" data-theme={theme}>
+  return <div className="app-shell" data-theme={theme} data-sidebar-collapsed={sidebarCollapsed}>
     <aside className="sidebar">
-      <Brand />
+      <div className="sidebar-topline">
+        <Brand />
+        <button type="button" className="sidebar-collapse-toggle" aria-label={sidebarCollapsed ? "Expandir navegação" : "Recolher navegação"}
+          title={sidebarCollapsed ? "Expandir navegação" : "Recolher navegação"} aria-pressed={sidebarCollapsed}
+          onClick={() => setSidebarCollapsed((collapsed) => !collapsed)}>
+          <Icon name={sidebarCollapsed ? "expand" : "collapse"} size={19} />
+        </button>
+      </div>
       <nav className="desktop-nav" aria-label="Navegação principal">
         <PanelNavLink to="/painel" end icon="today">Hoje</PanelNavLink>
         <PanelNavLink to="/painel/alunos" icon="students">Alunos</PanelNavLink>
@@ -1049,9 +1087,13 @@ function PanelLayout({ onLogout, children }: { onLogout: () => void; children: R
         <PanelNavLink to="/painel/mensalidades" icon="finance">Financeiro</PanelNavLink>
         <PanelNavLink to="/painel/documentos" icon="documents">Documentos</PanelNavLink>
       </nav>
-      <div className="sidebar-footer">
-        <AppearancePicker value={appearance} onChange={setAppearance} />
-        <button className="logout-button" type="button" onClick={onLogout}><Icon name="logout" />Sair</button>
+      <div className="sidebar-footer desktop-sidebar-footer">
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
+        <button ref={desktopMoreButtonRef} type="button" className={`sidebar-more-button${isDocumentsPage ? " sidebar-more-active" : ""}`}
+          aria-label="Mais opções" aria-current={isDocumentsPage ? "page" : undefined} aria-expanded={moreOpen}
+          aria-controls="mobile-more-panel" title="Mais opções" onClick={() => setMoreOpen((open) => !open)}>
+          <Icon name="more" size={19} /><span>Mais</span>
+        </button>
       </div>
     </aside>
     <main className="main-content"><div className="route-content" key={location.pathname}>{children}</div></main>
@@ -1060,7 +1102,9 @@ function PanelLayout({ onLogout, children }: { onLogout: () => void; children: R
       <PanelNavLink to="/painel/alunos" icon="students">Alunos</PanelNavLink>
       <PanelNavLink to="/painel/agenda" icon="agenda">Agenda</PanelNavLink>
       <PanelNavLink to="/painel/mensalidades" icon="finance">Financeiro</PanelNavLink>
-      <button ref={moreButtonRef} type="button" aria-expanded={moreOpen} aria-controls="mobile-more-panel" onClick={() => setMoreOpen((open) => !open)}>
+      <button ref={mobileMoreButtonRef} type="button" className={isDocumentsPage ? "mobile-more-active" : ""}
+        aria-current={isDocumentsPage ? "page" : undefined} aria-expanded={moreOpen} aria-controls="mobile-more-panel"
+        onClick={() => setMoreOpen((open) => !open)}>
         <Icon name="more" size={19} /><span>Mais</span>
       </button>
     </nav>
@@ -1068,9 +1112,11 @@ function PanelLayout({ onLogout, children }: { onLogout: () => void; children: R
       <button type="button" tabIndex={-1} className="more-backdrop" aria-label="Fechar menu Mais" onClick={() => setMoreOpen(false)} />
       <section id="mobile-more-panel" className="more-panel" aria-labelledby="more-panel-title">
         <div className="more-panel-heading"><h2 id="more-panel-title">Mais</h2>
-          <button type="button" className="secondary more-close" onClick={() => { setMoreOpen(false); moreButtonRef.current?.focus(); }}><Icon name="close" size={17} />Fechar</button>
+          <button type="button" className="secondary more-close" onClick={closeMoreAndRestoreFocus}><Icon name="close" size={17} />Fechar</button>
         </div>
-        <NavLink ref={moreDocumentRef} className="more-document-link" to="/painel/documentos" onClick={() => setMoreOpen(false)}><Icon name="documents" />Documentos</NavLink>
+        <NavLink ref={moreDocumentRef} className="more-document-link" aria-current={isDocumentsPage ? "page" : undefined}
+          to="/painel/documentos" onClick={() => setMoreOpen(false)}><Icon name="documents" />Documentos</NavLink>
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <AppearancePicker value={appearance} onChange={setAppearance} />
         <button className="more-logout" type="button" onClick={onLogout}><Icon name="logout" />Sair</button>
       </section>
@@ -1081,7 +1127,7 @@ function PanelLayout({ onLogout, children }: { onLogout: () => void; children: R
 function Brand() {
   return (
     <div className="brand" aria-label="TrainerOS">
-      <span className="brand-mark">//</span> TrainerOS
+      <span className="brand-mark">//</span><span className="brand-wordmark">TrainerOS</span>
     </div>
   );
 }

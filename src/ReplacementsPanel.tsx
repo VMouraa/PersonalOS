@@ -1,3 +1,4 @@
+import { TimeInput } from "./TimeInput";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiRequest, errorMessage, type MakeupCase } from "./api";
@@ -206,12 +207,10 @@ export default function ReplacementsPanel({
                   </label>
                   <label>
                     Horário
-                    <input
-                      type="time"
-                      required
+                    <TimeInput
                       value={draft.startTime}
                       disabled={busy === item.id}
-                      onChange={(event) => setDraft({ ...draft, startTime: event.target.value })}
+                      onChange={(startTime) => setDraft({ ...draft, startTime })}
                     />
                   </label>
                   <div className="makeup-actions">
