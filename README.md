@@ -34,7 +34,7 @@ O SQLite é usado por padrão em `db.sqlite3`. Crie a conta de teste com `create
 - `GET /api/documents/` (autenticado): lista somente documentos da proprietária.
 - `GET /api/documents/{id}/download/` (autenticado): baixa o PDF como anexo; documentos de outra conta retornam 404.
 
-O PDF demonstrativo é renderizado separadamente em `invitations/contract_template.py`. Cada emissão guarda o PDF e um snapshot imutável dos dados, inclusive nome e contatos do aluno, profissional, plano, mensalidade e vencimento. Alterar o cadastro não altera emissões anteriores; para gerar uma nova versão, reabra e conclua novamente a revisão.
+A minuta é renderizada em `invitations/contract_template.py` com as cláusulas em `invitations/contract_terms.py`. Os dados do cadastro revisado preenchem os campos correspondentes. Complete os demais campos do quadro comercial, das partes e de recesso antes da assinatura. Cada emissão guarda o PDF e um snapshot imutável dos dados, inclusive nome e contatos do aluno, profissional, plano, mensalidade e vencimento. Alterar o cadastro não altera emissões anteriores; para gerar uma nova versão, reabra e conclua novamente a revisão.
 
 O nome da profissional vem do nome completo da conta Django e, se estiver vazio, usa o nome de usuário.
 
