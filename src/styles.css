@@ -47,12 +47,13 @@ button,
   font-weight: 650;
   text-decoration: none;
   cursor: pointer;
-  transition: background 120ms ease, transform 120ms ease;
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
 }
 
 button:hover,
 .button:hover {
   background: #1d5c4d;
+  transform: translateY(-1px);
 }
 
 button:active,
@@ -2320,6 +2321,356 @@ label {
   .more-panel,
   .route-content,
   .skeleton-line {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Navigation, theme toggle, and action feedback */
+.app-shell {
+  grid-template-columns: 250px minmax(0, 1fr);
+  transition: grid-template-columns 200ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.app-shell[data-sidebar-collapsed="true"] {
+  grid-template-columns: 82px minmax(0, 1fr);
+}
+
+.sidebar {
+  min-width: 0;
+  padding: 26px 18px;
+  transition: padding 200ms ease, background-color 180ms ease;
+}
+
+.sidebar-topline {
+  display: flex;
+  width: 100%;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.brand {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+  white-space: nowrap;
+}
+
+.sidebar-collapse-toggle,
+.sidebar-more-button,
+.theme-toggle {
+  min-width: 44px;
+  min-height: 44px;
+  border-color: transparent;
+  background: transparent;
+  color: inherit;
+}
+
+.sidebar-collapse-toggle {
+  flex: 0 0 44px;
+  padding: 0;
+}
+
+.sidebar-collapse-toggle:hover,
+.sidebar-more-button:hover,
+.theme-toggle:hover {
+  border-color: #527069;
+  background: #28443e;
+}
+
+.sidebar nav.desktop-nav {
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.sidebar nav.desktop-nav a {
+  min-width: 0;
+  min-height: 46px;
+  padding: 10px 12px;
+  transition: background-color 160ms ease, box-shadow 160ms ease, padding 200ms ease;
+}
+
+.sidebar nav.desktop-nav a[aria-current="page"] {
+  box-shadow: inset 3px 0 var(--lime);
+}
+
+.desktop-sidebar-footer {
+  gap: 8px;
+}
+
+.desktop-sidebar-footer .theme-toggle,
+.desktop-sidebar-footer .sidebar-more-button {
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline: 12px;
+  text-align: left;
+}
+
+.sidebar-more-active {
+  border-color: #527069;
+  background: #28443e;
+  box-shadow: inset 3px 0 var(--lime);
+}
+
+.theme-toggle {
+  gap: 10px;
+  border-radius: 9px;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.theme-toggle-icon {
+  flex: 0 0 auto;
+  animation: theme-icon-enter 180ms ease-out both;
+}
+
+@keyframes theme-icon-enter {
+  from { opacity: 0; transform: rotate(-24deg) scale(.78); }
+  to { opacity: 1; transform: rotate(0) scale(1); }
+}
+
+.main-content {
+  min-width: 0;
+  transition: background-color 180ms ease, color 180ms ease;
+}
+
+.panel-card,
+.today-metric-card,
+.today-next-class,
+.more-panel,
+input,
+select,
+.secondary {
+  transition: background-color 180ms ease, border-color 180ms ease, color 180ms ease;
+}
+
+.more-layer {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: block;
+}
+
+.more-backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  min-height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgb(15 37 30 / 38%);
+}
+
+.more-panel {
+  position: fixed;
+  z-index: 1;
+  left: 268px;
+  bottom: 22px;
+  width: min(360px, calc(100vw - 286px));
+  padding: 17px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: var(--surface-card);
+  box-shadow: 0 16px 48px rgb(16 43 36 / 22%);
+  animation: more-panel-enter 180ms ease-out both;
+}
+
+.more-panel .theme-toggle {
+  width: 100%;
+  justify-content: flex-start;
+  margin: 0 0 12px;
+  color: var(--text-primary);
+}
+
+.more-panel .theme-toggle:hover {
+  background: var(--surface-muted);
+  color: var(--green-dark);
+}
+
+.more-document-link[aria-current="page"] {
+  border-radius: 8px;
+  background: var(--surface-muted);
+  color: var(--green);
+}
+
+.fee-payment-button {
+  min-width: 154px;
+  white-space: nowrap;
+}
+
+.fee-payment-feedback,
+.fee-payment-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 7px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.fee-payment-feedback { color: var(--green); }
+.fee-payment-error { color: var(--danger); }
+.lesson-attendance-feedback { margin: 0 0 10px; }
+
+.app-shell[data-theme="dark"] .more-panel .theme-toggle:hover {
+  color: var(--text-primary);
+}
+
+@media (min-width: 721px) and (max-width: 900px) {
+  .app-shell,
+  .app-shell[data-sidebar-collapsed="false"] {
+    grid-template-columns: 78px minmax(0, 1fr);
+  }
+
+  .sidebar {
+    align-items: center;
+    padding-inline: 10px;
+  }
+
+  .sidebar-topline {
+    justify-content: center;
+  }
+
+  .brand-wordmark,
+  .sidebar-collapse-toggle,
+  .desktop-nav a span,
+  .desktop-sidebar-footer .theme-toggle span,
+  .desktop-sidebar-footer .sidebar-more-button span {
+    display: none;
+  }
+
+  .sidebar nav.desktop-nav a,
+  .desktop-sidebar-footer .theme-toggle,
+  .desktop-sidebar-footer .sidebar-more-button {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .sidebar nav.desktop-nav a {
+    position: relative;
+  }
+
+  .desktop-nav a[data-tooltip]::after {
+    position: absolute;
+    z-index: 80;
+    left: calc(100% + 10px);
+    top: 50%;
+    width: max-content;
+    max-width: 200px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: #102b24;
+    color: #fff;
+    content: attr(data-tooltip);
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity 140ms ease;
+  }
+
+  .desktop-nav a[data-tooltip]:hover::after,
+  .desktop-nav a[data-tooltip]:focus-visible::after { opacity: 1; }
+
+  .more-panel {
+    left: 92px;
+    width: min(360px, calc(100vw - 112px));
+  }
+
+  .main-content {
+    padding-inline: clamp(18px, 3vw, 34px);
+  }
+}
+
+@media (min-width: 901px) {
+  .app-shell[data-sidebar-collapsed="true"] .sidebar {
+    align-items: center;
+    padding-inline: 10px;
+  }
+
+  .app-shell[data-sidebar-collapsed="true"] .sidebar-topline {
+    justify-content: center;
+  }
+
+  .app-shell[data-sidebar-collapsed="true"] .brand-wordmark,
+  .app-shell[data-sidebar-collapsed="true"] .desktop-nav a span,
+  .app-shell[data-sidebar-collapsed="true"] .desktop-sidebar-footer .theme-toggle span,
+  .app-shell[data-sidebar-collapsed="true"] .desktop-sidebar-footer .sidebar-more-button span {
+    display: none;
+  }
+
+  .app-shell[data-sidebar-collapsed="true"] .sidebar nav.desktop-nav a,
+  .app-shell[data-sidebar-collapsed="true"] .desktop-sidebar-footer .theme-toggle,
+  .app-shell[data-sidebar-collapsed="true"] .desktop-sidebar-footer .sidebar-more-button {
+    justify-content: center;
+    padding-inline: 0;
+  }
+
+  .app-shell[data-sidebar-collapsed="true"] .sidebar nav.desktop-nav a { position: relative; }
+
+  .app-shell[data-sidebar-collapsed="true"] .desktop-nav a[data-tooltip]::after {
+    position: absolute;
+    z-index: 80;
+    left: calc(100% + 10px);
+    top: 50%;
+    width: max-content;
+    max-width: 200px;
+    padding: 7px 10px;
+    border-radius: 7px;
+    background: #102b24;
+    color: #fff;
+    content: attr(data-tooltip);
+    font-size: 12px;
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(-50%);
+    transition: opacity 140ms ease;
+  }
+
+  .app-shell[data-sidebar-collapsed="true"] .desktop-nav a[data-tooltip]:hover::after,
+  .app-shell[data-sidebar-collapsed="true"] .desktop-nav a[data-tooltip]:focus-visible::after { opacity: 1; }
+
+  .app-shell[data-sidebar-collapsed="true"] .more-panel { left: 96px; }
+}
+
+@media (max-width: 720px) {
+  .sidebar-topline { width: auto; }
+  .sidebar-collapse-toggle,
+  .desktop-sidebar-footer { display: none; }
+  .app-shell,
+  .app-shell[data-sidebar-collapsed="true"] { display: block; }
+  .more-panel {
+    left: auto;
+    right: 12px;
+    bottom: calc(72px + env(safe-area-inset-bottom));
+    width: min(360px, calc(100vw - 24px));
+  }
+  .mobile-nav .mobile-more-active {
+    background: var(--surface-muted);
+    color: var(--green);
+    box-shadow: inset 0 3px var(--lime);
+  }
+  .fee-payment-button { min-width: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-shell,
+  .sidebar,
+  .sidebar nav.desktop-nav a,
+  .main-content,
+  .panel-card,
+  .today-metric-card,
+  .today-next-class,
+  .more-panel,
+  .theme-toggle-icon,
+  .desktop-nav a[data-tooltip]::after,
+  button,
+  .button {
     animation: none;
     transition: none;
   }

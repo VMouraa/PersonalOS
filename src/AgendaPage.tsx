@@ -1,8 +1,10 @@
+import { TimeInput } from "./TimeInput";
 import { useEffect, useState } from "react";
 import type { FormEvent } from "react";
 import { apiRequest, errorMessage, updateLessonAttendance, type AttendanceResult, type MakeupCase, type Registration, type ScheduledLesson } from "./api";
 import AttendanceActions from "./AttendanceActions";
-import { attendanceResultMessage, attendanceStatusLabel } from "./AttendanceActions";
+import { attendanceResultMessage, attendanceStatusIcon, attendanceStatusLabel } from "./AttendanceActions";
+import Icon from "./Icons";
 import ReplacementsPanel from "./ReplacementsPanel";
 
 function localDay(date = new Date()) {
@@ -35,6 +37,7 @@ export default function AgendaPage() {
   const [loadError, setLoadError] = useState("");
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [attendanceFeedback, setAttendanceFeedback] = useState<{ lessonId: number; kind: "success" | "error"; message: string; status?: AttendanceResult } | null>(null);
   const [busy, setBusy] = useState<number | "creating" | null>(null);
 
   useEffect(() => {
@@ -100,15 +103,21 @@ export default function AgendaPage() {
   async function updateAttendance(lesson: ScheduledLesson, attendanceStatus: AttendanceResult) {
     if (busy !== null || attendanceStatus === lesson.attendance_status) return;
     setBusy(lesson.id);
+    setAttendanceFeedback(null);
     setActionError("");
     setNotice("");
     try {
       const updated = await updateLessonAttendance(lesson.id, attendanceStatus);
       if (!updated) return;
       setLessons((current) => current.map((item) => item.id === lesson.id ? updated : item));
-      setNotice(updated.attendance_notice || attendanceResultMessage(attendanceStatus));
+      setAttendanceFeedback({
+        lessonId: lesson.id,
+        kind: "success",
+        status: attendanceStatus,
+        message: updated.attendance_notice || attendanceResultMessage(attendanceStatus),
+      });
     } catch (error) {
-      setActionError(errorMessage(error));
+      setAttendanceFeedback({ lessonId: lesson.id, kind: "error", message: errorMessage(error) });
     } finally {
       setBusy(null);
     }
@@ -212,6 +221,11 @@ export default function AgendaPage() {
                     {displayTime(lesson.start_time)}
                   </time>
                   <div className="lesson-content">
+                    {attendanceFeedback?.lessonId === lesson.id && <p className={attendanceFeedback.kind === "success" ? "today-feedback" : "notice notice-error lesson-attendance-feedback"}
+                      role={attendanceFeedback.kind === "success" ? "status" : "alert"} aria-live="polite">
+                      {attendanceFeedback.kind === "success" && attendanceFeedback.status && <Icon name={attendanceStatusIcon(attendanceFeedback.status)} size={17} />}
+                      {attendanceFeedback.message}
+                    </p>}
                     <div className="lesson-heading-row">
                       <h3>{lesson.student_name}</h3>
                       <span className={`lesson-status lesson-status-${lesson.attendance_status}`} role="status">
@@ -250,8 +264,7 @@ export default function AgendaPage() {
             )}
             <label>
               Horário
-              <input type="time" required value={startTime} disabled={busy !== null}
-                onChange={(event) => setStartTime(event.target.value)} />
+              <TimeInput value={startTime} disabled={busy !== null} onChange={setStartTime} />
             </label>
             <button className="agenda-submit" disabled={!studentId || !startTime || studentsLoading || Boolean(loadError) || busy !== null}
               aria-busy={busy === "creating"}>

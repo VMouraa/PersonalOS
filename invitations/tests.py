@@ -232,6 +232,9 @@ class ContractDocumentTests(TestCase):
         self.assertIn("Letícia Mendez", text)
         self.assertIn("R$ 1.234,56", text)
         self.assertIn("WhatsApp: +55 67 99123-4567", text)
+        self.assertIn("5. REPOSIÇÕES E SITUAÇÕES EXCEPCIONAIS", text)
+        self.assertIn("menos de 15 horas", text)
+        self.assertIn("18. RECESSO ANUAL DE FIM DE ANO", text)
 
     def test_other_account_cannot_list_download_or_emit_documents(self):
         self.assertEqual(self.mark_reviewed().status_code, 200)

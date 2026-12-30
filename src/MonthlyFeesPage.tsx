@@ -25,6 +25,8 @@ export default function MonthlyFeesPage() {
   const [error, setError] = useState("");
   const [actionError, setActionError] = useState("");
   const [notice, setNotice] = useState("");
+  const [paymentFeedbackId, setPaymentFeedbackId] = useState<number | null>(null);
+  const [paymentErrors, setPaymentErrors] = useState<Record<number, string>>({});
   const [busy, setBusy] = useState<number | "creating" | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
@@ -74,6 +76,12 @@ export default function MonthlyFeesPage() {
   async function payFee(id: number) {
     if (busy !== null || loading || error) return;
     setBusy(id);
+    setPaymentFeedbackId(null);
+    setPaymentErrors((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
     setActionError("");
     setNotice("");
     try {
@@ -81,9 +89,9 @@ export default function MonthlyFeesPage() {
         method: "POST", body: JSON.stringify({}),
       });
       setFees((current) => current.map((fee) => fee.id === id ? paid : fee));
-      setNotice("Pagamento registrado manualmente.");
+      setPaymentFeedbackId(id);
     } catch (requestError) {
-      setActionError(errorMessage(requestError));
+      setPaymentErrors((current) => ({ ...current, [id]: errorMessage(requestError) }));
     } finally {
       setBusy(null);
     }
@@ -143,18 +151,21 @@ export default function MonthlyFeesPage() {
 
       <section className="panel-card">
         <h2>Mensalidades do mês</h2>
-        <MonthlyFeesList fees={fees} loading={loading} error={error} busy={busy} onPay={(id) => void payFee(id)} />
+        <MonthlyFeesList fees={fees} loading={loading} error={error} busy={busy} onPay={(id) => void payFee(id)}
+          paymentFeedbackId={paymentFeedbackId} paymentErrors={paymentErrors} />
       </section>
     </div>
   );
 }
 
-export function MonthlyFeesList({ fees, loading, error, busy, onPay }: {
+export function MonthlyFeesList({ fees, loading, error, busy, onPay, paymentFeedbackId = null, paymentErrors = {} }: {
   fees: MonthlyFee[];
   loading: boolean;
   error: string;
   busy: number | "creating" | null;
   onPay: (id: number) => void;
+  paymentFeedbackId?: number | null;
+  paymentErrors?: Record<number, string>;
 }) {
   if (loading) return <SectionSkeleton label="Carregando mensalidades" count={4} />;
   if (error) return <p className="notice notice-error" role="alert">{error}</p>;
@@ -169,12 +180,14 @@ export function MonthlyFeesList({ fees, loading, error, busy, onPay }: {
             <strong>{fee.student_name}</strong>
             <p className="muted">{money(fee.amount)} · Vencimento {calendarDate(fee.due_date)}</p>
             <span className={`fee-status fee-status-${fee.status}`}>{labels[fee.status]}</span>
+            {paymentFeedbackId === fee.id && <p className="fee-payment-feedback" role="status" aria-live="polite">Pagamento confirmado</p>}
+            {paymentErrors[fee.id] && <p className="fee-payment-error" role="alert">{paymentErrors[fee.id]}</p>}
           </div>
           {fee.status !== "paid" && (
-            <button type="button" className="secondary" disabled={busy !== null}
+            <button type="button" className="secondary fee-payment-button" disabled={busy !== null}
               aria-label={`Marcar mensalidade de ${fee.student_name} como paga`}
               aria-busy={busy === fee.id} onClick={() => onPay(fee.id)}>
-              {busy === fee.id ? "Registrando pagamento…" : "Marcar como paga"}
+              {busy === fee.id ? "Salvando…" : "Marcar como paga"}
             </button>
           )}
         </article>
